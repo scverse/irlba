@@ -1,0 +1,11 @@
+{
+	"[rust]": {
+		"editor.formatOnSave": true,
+		"editor.defaultFormatter": "rust-lang.rust-analyzer",
+		"editor.codeActionsOnSave": {
+			"source.fixAll": "always",
+		},
+	},
+	"rust-analyzer.check.command": "clippy",
+	"rust-analyzer.cargo.features": "all",
+}
