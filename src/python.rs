@@ -1,8 +1,7 @@
 use numpy::{
-    PyArray1, PyArray2, PyReadonlyArray2, PyReadwriteArray1, PyReadwriteArray2,
-    PyUntypedArrayMethods as _,
+    PyArray1, PyArray2, PyReadonlyArray2, PyReadwriteArray1, PyReadwriteArray2, prelude::*,
 };
-use pyo3::prelude::*;
+use pyo3::{exceptions::PyValueError, prelude::*};
 use pyo3_stub_gen::{
     define_stub_info_gatherer,
     derive::{gen_stub_pyclass, gen_stub_pyfunction},
@@ -90,66 +89,30 @@ fn svd<'py>(
     let &[m, k] = mat.shape() else {
         return Err(PyValueError::new_err("array `shape` unexpectedly ndim!=2"));
     };
-    let mut u = Out::new(out_u, (m, n))?;
-    let mut d = Out::new(out_d, n)?;
-    let mut v = Out::new(out_v, (k, n))?;
+    let mut out_u = out_u.unwrap_or_else(|| PyArray2::zeros(py, (m, n), false).into_readwrite());
+    let mut out_d = out_d.unwrap_or_else(|| PyArray1::zeros(py, n, false).into_readwrite());
+    let mut out_v = out_v.unwrap_or_else(|| PyArray2::zeros(py, (k, n), false).into_readwrite());
 
-    let (converged, multiplications, iterations) = todo!();
+    let crate::svd::Metrics {
+        converged,
+        multiplications,
+        iterations,
+    } = crate::svd(
+        mat.as_array(),
+        n,
+        out_u.as_array_mut(),
+        out_d.as_array_mut(),
+        out_v.as_array_mut(),
+    );
 
     Ok(Metrics::new(
-        u.into_pyarray(py).unbind(),
-        d.into_pyarray(py).unbind(),
-        v.into_pyarray(py).unbind(),
+        out_u.as_unbound().clone_ref(py),
+        out_d.as_unbound().clone_ref(py),
+        out_v.as_unbound().clone_ref(py),
         converged,
         multiplications,
         iterations,
     ))
-}
-
-use numpy::{
-    IntoPyArray, PyArray, PyReadwriteArray,
-    ndarray::{Array, ArrayViewMut, Dimension, IntoDimension},
-};
-use pyo3::exceptions::PyValueError;
-
-/// A Python-supplied `out=` array, or one we allocated because none was passed.
-enum Out<'py, D: Dimension> {
-    Borrowed(PyReadwriteArray<'py, f64, D>),
-    Owned(Array<f64, D>),
-}
-
-impl<'py, D: Dimension> Out<'py, D> {
-    fn new(
-        out: Option<PyReadwriteArray<'py, f64, D>>,
-        shape: impl IntoDimension<Dim = D>,
-    ) -> PyResult<Self> {
-        let dim = shape.into_dimension();
-        Ok(match out {
-            Some(a) if a.dims() != dim => {
-                return Err(PyValueError::new_err(format!(
-                    "expected shape {dim:?}, got {:?}",
-                    a.dims()
-                )));
-            }
-            Some(a) => Self::Borrowed(a),
-            None => Self::Owned(Array::zeros(dim)),
-        })
-    }
-
-    fn view_mut(&mut self) -> ArrayViewMut<'_, f64, D> {
-        match self {
-            Self::Borrowed(a) => a.as_array_mut(),
-            Self::Owned(a) => a.view_mut(),
-        }
-    }
-
-    /// Hand back the *same* object Python passed in, or wrap the fresh allocation.
-    fn into_pyarray(self, py: Python<'py>) -> Bound<'py, PyArray<f64, D>> {
-        match self {
-            Self::Borrowed(a) => (*a).clone(),
-            Self::Owned(a) => a.into_pyarray(py),
-        }
-    }
 }
 
 /// IRLBA for approximate SVD.
