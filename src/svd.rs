@@ -14,5 +14,9 @@ pub fn svd(
     out_d: ArrayViewMut1<f64>,
     out_v: ArrayViewMut2<f64>,
 ) -> Metrics {
-    todo!()
+    Metrics {
+        converged: false,
+        multiplications: 0,
+        iterations: 0,
+    }
 }

@@ -13,6 +13,7 @@ classifiers = [
 ]
 license = "GPL-3.0-or-later"
 dynamic = ["version"]
+dependencies = ["numpy"]
 
 [tool.maturin]
 features = ["extension-module"]

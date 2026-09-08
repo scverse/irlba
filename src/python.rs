@@ -45,6 +45,18 @@ impl Metrics {
             iterations,
         }
     }
+
+    fn __repr__(&self, py: Python) -> String {
+        format!(
+            "irlba.Metrics(u{:?}, d{:?}, v{:?}, converged={}, multiplications={}, iterations={})",
+            self.u.bind(py).shape(),
+            self.d.bind(py).shape(),
+            self.v.bind(py).shape(),
+            self.converged,
+            self.multiplications,
+            self.iterations
+        )
+    }
 }
 
 /// Compute SVDs of a matrix using the IRLBA algorithm.
