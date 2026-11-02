@@ -1,0 +1,1 @@
+//! Port of `include/irlba/Matrix/simple.hpp` from libscran/irlba.
