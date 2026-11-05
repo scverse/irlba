@@ -37,21 +37,26 @@ jobs:
           - runner: ubuntu-26.04
             target: ppc64le
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - &checkout
+        uses: actions/checkout@v7.0.1
+      - &setup-python
+        uses: actions/setup-python@v7.1.0
         with:
           python-version: 3.x
-      - name: Build wheels
-        uses: PyO3/maturin-action@v1
+      - &build
+        name: Build wheels
+        uses: PyO3/maturin-action@v1.51.0
         with:
           target: ${{ matrix.platform.target }}
           args: --release --out dist --find-interpreter
           sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          manylinux: auto
-      - name: Upload wheels
-        uses: actions/upload-artifact@v7
+          # ignored on non-Linux runners
+          manylinux: ${{ github.job == 'musllinux' && 'musllinux_1_2' || 'auto' }}
+      - &upload
+        name: Upload wheels
+        uses: actions/upload-artifact@v7.0.2
         with:
-          name: wheels-linux-${{ matrix.platform.target }}
+          name: wheels-${{ github.job }}-${{ matrix.platform.target }}
           path: dist
 
   musllinux:
@@ -68,22 +73,10 @@ jobs:
           - runner: ubuntu-26.04
             target: armv7
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: 3.x
-      - name: Build wheels
-        uses: PyO3/maturin-action@v1
-        with:
-          target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
-          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
-          manylinux: musllinux_1_2
-      - name: Upload wheels
-        uses: actions/upload-artifact@v7
-        with:
-          name: wheels-musllinux-${{ matrix.platform.target }}
-          path: dist
+      - *checkout
+      - *setup-python
+      - *build
+      - *upload
 
   windows:
     runs-on: ${{ matrix.platform.runner }}
@@ -95,22 +88,13 @@ jobs:
           - runner: windows-latest
             target: x86
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - *checkout
+      - uses: actions/setup-python@v7.1.0
         with:
           python-version: 3.x
           architecture: ${{ matrix.platform.target }}
-      - name: Build wheels
-        uses: PyO3/maturin-action@v1
-        with:
-          target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
-          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
-      - name: Upload wheels
-        uses: actions/upload-artifact@v7
-        with:
-          name: wheels-windows-${{ matrix.platform.target }}
-          path: dist
+      - *build
+      - *upload
 
   macos:
     runs-on: ${{ matrix.platform.runner }}
@@ -122,36 +106,35 @@ jobs:
           - runner: macos-14
             target: aarch64
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: 3.x
-      - name: Build wheels
-        uses: PyO3/maturin-action@v1
-        with:
-          target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
-          sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
-      - name: Upload wheels
-        uses: actions/upload-artifact@v7
-        with:
-          name: wheels-macos-${{ matrix.platform.target }}
-          path: dist
+      - *checkout
+      - *setup-python
+      - *build
+      - *upload
 
   sdist:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
       - name: Build sdist
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@v1.51.0
         with:
           command: sdist
           args: --out dist
       - name: Upload sdist
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@v7.0.2
         with:
           name: wheels-sdist
           path: dist
+
+  # single required status check for branch protection
+  check:
+    if: always()
+    needs: [linux, musllinux, windows, macos, sdist]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: re-actors/alls-green@v1.3.0
+        with:
+          jobs: ${{ toJSON(needs) }}
 
   release:
     name: Release
@@ -166,14 +149,14 @@ jobs:
       # Used to generate artifact attestation
       attestations: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v4.3.0
       - name: Generate artifact attestation
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@v2.4.0
         with:
           subject-path: 'wheels-*/*'
       - name: Publish to PyPI
         if: ${{ startsWith(github.ref, 'refs/tags/') }}
-        uses: PyO3/maturin-action@v1
+        uses: PyO3/maturin-action@v1.51.0
         env:
           MATURIN_PYPI_TOKEN: ${{ secrets.PYPI_API_TOKEN }}
         with:
