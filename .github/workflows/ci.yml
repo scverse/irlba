@@ -44,7 +44,7 @@ jobs:
         uses: PyO3/maturin-action@v1.51.0
         with:
           target: ${{ matrix.platform.target }}
-          args: --release --out dist --find-interpreter
+          args: --release --out dist --find-interpreter --generate-stubs
           sccache: ${{ !startsWith(github.ref, 'refs/tags/') }}
           # ignored on non-Linux runners
           manylinux: ${{ github.job == 'musllinux' && 'musllinux_1_2' || 'auto' }}

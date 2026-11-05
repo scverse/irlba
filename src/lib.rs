@@ -13,6 +13,3 @@ pub use options::Options;
 
 #[cfg(feature = "pyo3")]
 mod python;
-
-#[cfg(feature = "pyo3")]
-pub use python::stub_info;
