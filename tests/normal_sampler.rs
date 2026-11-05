@@ -17,7 +17,7 @@ pub struct NormalSampler {
 impl NormalSampler {
     /// C++: struct's file line NormalSampler(int seed) : engine(seed) {}
     pub fn new(seed: u64) -> Self {
-        Self{
+        Self {
             engine: Mt64::new(seed),
             dist: StandardNormal,
         }

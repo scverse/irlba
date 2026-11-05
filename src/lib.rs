@@ -5,8 +5,8 @@
 mod aarand;
 pub mod utils;
 
-mod subpar;
 pub mod parallel;
+mod subpar;
 
 pub mod options;
 pub use options::Options;
