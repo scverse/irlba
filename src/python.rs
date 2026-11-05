@@ -1,6 +1,5 @@
 use numpy::{PyArray1, PyArray2, PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray2};
 use pyo3::prelude::*;
-use pyo3_stub_gen::{define_stub_info_gatherer, derive::gen_stub_pyfunction};
 
 /// Compute SVDs of a matrix using the IRLBA algorithm.
 ///
@@ -30,7 +29,6 @@ use pyo3_stub_gen::{define_stub_info_gatherer, derive::gen_stub_pyfunction};
 /// restarts
 ///     Number of restarts performed.
 #[allow(clippy::type_complexity)]
-#[gen_stub_pyfunction]
 #[pyfunction]
 #[pyo3(signature = (mat, n, out_u=None, out_d=None, out_v=None))]
 fn irlba<'py>(
@@ -50,11 +48,8 @@ fn irlba<'py>(
 }
 
 /// IRLBA for approximate SVD.
-#[pymodule]
-#[pyo3(name = "irlba")]
-fn pymodule(m: &Bound<'_, PyModule>) -> PyResult<()> {
-    m.add_function(wrap_pyfunction!(irlba, m)?)?;
-    Ok(())
+#[pymodule(name = "irlba")]
+mod pymodule {
+    #[pymodule_export]
+    use super::irlba;
 }
-
-define_stub_info_gatherer!(stub_info);

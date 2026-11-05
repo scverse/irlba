@@ -6,27 +6,20 @@ license = "GPL-3.0-or-later"
 
 [package.metadata.docs.rs]
 all-features = true
+rustdoc-args = ["--cfg", "docsrs"]
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 [lib]
 name = "irlba"
 crate-type = ["cdylib", "rlib"]
 
-[[bin]]         
-name = "stub_gen"
-required-features = ["pyo3"]
-
 [features]
 ## The `extension-module` feature enables using the crate from Python.
 extension-module = ["pyo3", "pyo3/extension-module"]
 ## The `pyo3` feature is for testing Python features.
-pyo3 = ["dep:pyo3", "dep:numpy", "dep:pyo3-stub-gen"]
+pyo3 = ["dep:pyo3", "dep:numpy", "pyo3/experimental-inspect"]
 
 [dependencies]
 document-features = { version = "0.2.7", optional = true }
-numpy = { version = "0.25.0", optional = true }
-pyo3 = { version = "0.25.1", optional = true }
-pyo3-stub-gen = { version = "0.9.1", optional = true, default-features = false, features = ["numpy"] }
-
-[build-dependencies]
-rustc_version = "0.4.0"
+numpy = { version = "0.29.0", optional = true }
+pyo3 = { version = "0.29.3", optional = true }
