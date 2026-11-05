@@ -27,11 +27,7 @@ jobs:
           - runner: ubuntu-26.04
             target: x86_64
           - runner: ubuntu-26.04
-            target: x86
-          - runner: ubuntu-26.04
             target: aarch64
-          - runner: ubuntu-26.04
-            target: armv7
           - runner: ubuntu-26.04
             target: s390x
           - runner: ubuntu-26.04
@@ -67,11 +63,7 @@ jobs:
           - runner: ubuntu-26.04
             target: x86_64
           - runner: ubuntu-26.04
-            target: x86
-          - runner: ubuntu-26.04
             target: aarch64
-          - runner: ubuntu-26.04
-            target: armv7
     steps:
       - *checkout
       - *setup-python
@@ -85,14 +77,9 @@ jobs:
         platform:
           - runner: windows-latest
             target: x64
-          - runner: windows-latest
-            target: x86
     steps:
       - *checkout
-      - uses: actions/setup-python@v7.1.0
-        with:
-          python-version: 3.x
-          architecture: ${{ matrix.platform.target }}
+      - *setup-python
       - *build
       - *upload
 
