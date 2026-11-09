@@ -25,7 +25,6 @@ impl<'a> ScaledWorkspace<'a> {
     }
 }
 
-
 impl Workspace for ScaledWorkspace<'_> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         if self.my_column {
@@ -127,10 +126,10 @@ impl RealizeWorkspace for ScaledRealizeWorkspace<'_> {
 }
 
 // Deferred scaling of a matrix.
-// This class computes the matrix-vector product after scaling all rows or columns in the matrix, 
+// This class computes the matrix-vector product after scaling all rows or columns in the matrix,
 // i.e., multiplying or dividing the values of each row/column by some arbitrary value.
-// For example, we can use this to divide each column by the standard deviation to achieve 
-// unit variance in principal components analyses. Naively doing such an operation would 
+// For example, we can use this to divide each column by the standard deviation to achieve
+// unit variance in principal components analyses. Naively doing such an operation would
 // involve a copy of the matrix, which we avoid by deferring the scaling into the subspace defined by `rhs`.
 pub struct ScaledMatrix<'a> {
     my_matrix: &'a dyn Matrix,
@@ -199,7 +198,7 @@ impl Matrix for ScaledMatrix<'_> {
         ))
     }
 
-    // Overrides `Matrix::new_realize_workspace()` 
+    // Overrides `Matrix::new_realize_workspace()`
     fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
         Box::new(ScaledRealizeWorkspace::new(
             self.my_matrix,

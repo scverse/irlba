@@ -73,9 +73,9 @@ impl RealizeWorkspace for CenteredRealizeWorkspace<'_> {
 }
 
 // Deferred centering of a matrix.
-// This class computes the matrix-vector product after centering all columns in the matrix, 
+// This class computes the matrix-vector product after centering all columns in the matrix,
 // i.e., subtracting the mean of each column from the values of that column.
-// Naively doing such an operation would involve loss of sparsity, which we 
+// Naively doing such an operation would involve loss of sparsity, which we
 // avoid by deferring the subtraction into the subspace defined by `right`.
 pub struct CenteredMatrix<'a> {
     my_matrix: &'a dyn Matrix,
@@ -119,11 +119,17 @@ impl Matrix for CenteredMatrix<'_> {
 
     // Overrides `Matrix::new_adjoint_workspace()`
     fn new_known_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        Box::new(CenteredAdjointWorkspace::new( self.my_matrix, self.my_center))
+        Box::new(CenteredAdjointWorkspace::new(
+            self.my_matrix,
+            self.my_center,
+        ))
     }
-    
+
     // Overrides `Matrix::new_realize_workspace()`
     fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        Box::new(CenteredRealizeWorkspace::new(self.my_matrix, self.my_center))
+        Box::new(CenteredRealizeWorkspace::new(
+            self.my_matrix,
+            self.my_center,
+        ))
     }
 }

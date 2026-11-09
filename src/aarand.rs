@@ -9,7 +9,7 @@ fn standard_uniform(eng: &mut Mt64) -> f64 {
     const MAX: u64 = u64::MAX;
 
     // Stolen from Boost, see https://www.boost.org/doc/libs/1_67_0/boost/random/uniform_01.hpp
-    // The +1 probably doesn't matter for 64-bit generators, but is helpful for engines with 
+    // The +1 probably doesn't matter for 64-bit generators, but is helpful for engines with
     // fewer output bits, to reduce the (small) probability of sampling 1's.
     const ONE: f64 = 1.0;
     const FACTOR: f64 = ONE / ((MAX - MIN) as f64 + ONE);
@@ -39,7 +39,7 @@ fn non_zero_uniform(eng: &mut Mt64) -> f64 {
 }
 
 /// A pair of independent draws from a standard normal distribution with mean 0 and variance 1.
-pub fn standard_normal(eng: &mut Mt64) ->(f64, f64) {
+pub fn standard_normal(eng: &mut Mt64) -> (f64, f64) {
     const PI: f64 = std::f64::consts::PI;
     const TWO: f64 = 2.0;
 

@@ -14,11 +14,10 @@ where
     
 
     std::thread::scope(|scope| {
-
         let mut workers = Vec::with_capacity(num_tasks - 1);
         for w in 1..num_tasks {
             let run_task = &run_task;
-            workers.push(scope.spawn (move || run_task(w)));
+            workers.push(scope.spawn(move || run_task(w)));
         }
 
         run_task(0);

@@ -15,7 +15,7 @@ pub struct Options {
     /// Tolerance for algorithm convergence, based on the approximation error of each singular triplet.
     /// (See Equation 2.13 of Baglama and Reichel.)
     /// Lower values improve the accuracy of the decomposition.
-    /// 
+    ///
     /// Any user-provided value should be non-negative.
     pub convergence_tolerance: f64,
 
@@ -56,7 +56,7 @@ pub struct Options {
     pub initial: Option<Array1<f64>>,
 }
 
-impl Default for Options{
+impl Default for Options {
     fn default() -> Self {
         Self {
             invariant_subspace_tolerance: None,
@@ -80,7 +80,7 @@ pub fn choose_invariant_tolerance(options: &Options) -> f64 {
     }
 }
 
-pub fn choose_singular_value_tolerance(options: &Options) -> f64{
+pub fn choose_singular_value_tolerance(options: &Options) -> f64 {
     match options.singular_value_ratio_tolerance {
         Some(svtol) if svtol >= 0.0 => svtol,
         _ => options.convergence_tolerance,

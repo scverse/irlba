@@ -3,7 +3,6 @@
 
 use ndarray::{Array1, Array2, ArrayView2};
 
-
 pub trait Workspace {
     // * `right` - The right-hand side of the matrix product.
     // * `output` - The output vector to store the matrix product.
@@ -28,10 +27,9 @@ pub trait RealizeWorkspace {
         let out = self.realize(buffer).to_owned();
         *buffer = out;
     }
-
 }
 
-// Defines an time interface for a matrix input to IRLBA, supporting matrix-vector 
+// Defines an time interface for a matrix input to IRLBA, supporting matrix-vector
 // multiplication and realization into an `EigenMatrix_`.
 pub trait Matrix {
     // returns number of rows in the matrix.
@@ -72,5 +70,4 @@ pub trait Matrix {
     fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
         self.new_realize_workspace()
     }
-
 }
