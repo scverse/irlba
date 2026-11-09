@@ -7,23 +7,22 @@ use crate::subpar;
 // * `run_task` = function to execute each task.
 //
 // This is an alias to `subpar::parallelize_simple()`
-// Its purpose is to enable **irlba**-specific customization 
+// Its purpose is to enable **irlba**-specific customization
 // to the parallelization scheme without affecting other libraries that use **subpar**.
 
 pub fn parallelize<F>(num_tasks: usize, run_task: F)
-where 
+where
     F: Fn(usize) + Sync,
-    {
-        // Rust has no exceptions, so there is nothing to pass.
-        subpar::parallelize_simple(num_tasks, run_task);
-    }
-
+{
+    // Rust has no exceptions, so there is nothing to pass.
+    subpar::parallelize_simple(num_tasks, run_task);
+}
 
 // Restrict the number of available threads for Eigen
 //
 // Rust port doesn't use ither Eigen or OpenMP
 
-pub struct EigenThreadScope{}
+pub struct EigenThreadScope {}
 impl EigenThreadScope {
     pub fn new(_num_threads: i32) -> Self {
         Self {}

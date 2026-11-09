@@ -10,10 +10,10 @@ use rand_mt::Mt64;
 pub fn orthogonalize_vector(mat: &Array2<f64>, vec: &mut Array1<f64>, ncols: usize) {
     // Original package uses classical Gram Schmidt but modified GS is actually faster when we
     // sum the timing across all orthogonalization steps in the Lanczos process.
-    // Possibly because it allows us to modify 'vec' for each of mat's progressive column vectors, 
+    // Possibly because it allows us to modify 'vec' for each of mat's progressive column vectors,
     // rather than requiring a temporary space to store the projections from the original 'vec'.
 
-    for c in 0..ncols{
+    for c in 0..ncols {
         // All columns of 'mat' are already orthonormal, so no need to divide by the L2 norm of mat.col(c).
         let dot = vec.dot(&mat.column(c));
         vec.scaled_add(-dot, &mat.column(c));
@@ -27,7 +27,6 @@ pub struct LanczosWorkspace<'a> {
 
     pub work: Box<dyn Workspace + 'a>,
     pub awork: Box<dyn AdjointWorkspace + 'a>,
-
 }
 
 impl<'a> LanczosWorkspace<'a> {
@@ -66,8 +65,7 @@ pub fn run_lanczos_bidiagonalization(
     eng: &mut Mt64,
     start: usize,
     eps: f64,
-) ->Result<i32, String> {
-    
+) -> Result<i32, String> {
     let work = W.ncols();
     let F = &mut inter.F;
     let W_next = &mut inter.W_next;
@@ -91,7 +89,7 @@ pub fn run_lanczos_bidiagonalization(
     B[[start, start]] = S;
 
     // The Lanczos iterations themselves, see algorithm 2.1 of Baglama and Reichel.
-    for j in start..work{
+    for j in start..work {
         // This step is equivalent to F = mat.adjoint() * W.col(j).
         // Remember that W_next is assigned into W.col(start) at the start, or W.col(j+1) from the previous iteration;
         // so W_next is equal to W.col(j) in the current iteration.
@@ -99,7 +97,7 @@ pub fn run_lanczos_bidiagonalization(
         mult += 1;
 
         F.scaled_add(-S, &V.column(j)); // equivalent to daxpy.
-        orthogonalize_vector(V, F, j+1);
+        orthogonalize_vector(V, F, j + 1);
 
         if j + 1 == work {
             // No need to do the rest if we're on the last iteration.
@@ -119,8 +117,8 @@ pub fn run_lanczos_bidiagonalization(
             *F /= R_F;
         }
 
-        V.column_mut(j+1).assign(F);
-        B[[j, j+1]] = R_F;
+        V.column_mut(j + 1).assign(F);
+        B[[j, j + 1]] = R_F;
 
         inter.work.multiply(F, W_next); // i.e., W_next = mat * F;
         mult += 1;
@@ -134,7 +132,7 @@ pub fn run_lanczos_bidiagonalization(
         S = norm(W_next);
         if S < eps {
             fill_with_random_normals(W_next, eng);
-            orthogonalize_vector(W, W_next, j+1);
+            orthogonalize_vector(W, W_next, j + 1);
             S = norm(W_next);
             *W_next /= S;
             S = 0.0;
@@ -142,11 +140,9 @@ pub fn run_lanczos_bidiagonalization(
             *W_next /= S;
         }
 
-        B[[j + 1, j+1]] = S;
-        W.column_mut(j+1).assign(W_next);
-
+        B[[j + 1, j + 1]] = S;
+        W.column_mut(j + 1).assign(W_next);
     }
 
     Ok(mult)
-
 }
