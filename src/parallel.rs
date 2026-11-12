@@ -20,7 +20,7 @@ where
 
 // Restrict the number of available threads for Eigen
 //
-// Rust port doesn't use ither Eigen or OpenMP
+// Rust port doesn't use either Eigen or OpenMP
 
 pub struct EigenThreadScope {}
 impl EigenThreadScope {
