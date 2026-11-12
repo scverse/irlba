@@ -1,5 +1,5 @@
 //! Port of `tests/src/lanczos.cpp` from libscran/irlba.
-#![allow(non_snake_case)] 
+#![allow(non_snake_case)]
 mod normal_sampler;
 
 use irlba::lanczos::{LanczosWorkspace, orthogonalize_vector, run_lanczos_bidiagonalization};
