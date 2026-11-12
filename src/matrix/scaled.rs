@@ -1,6 +1,6 @@
 //! Port of `include/irlba/Matrix/scaled.hpp` from libscran/irlba.
 
-use ndarray::{Array1, Array2, ArrayView2};
+use ndarray::{Array1, Array2, ArrayView2, Axis};
 
 use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 

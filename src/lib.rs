@@ -11,5 +11,8 @@ mod subpar;
 pub mod options;
 pub use options::Options;
 
+pub mod lanczos;
+pub mod matrix;
+
 #[cfg(feature = "pyo3")]
 mod python;
