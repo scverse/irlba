@@ -93,7 +93,7 @@ impl<'a> CenteredMatrix<'a> {
 
 impl Matrix for CenteredMatrix<'_> {
     fn rows(&self) -> usize {
-        self.my_matrix.cols()
+        self.my_matrix.rows()
     }
 
     fn cols(&self) -> usize {
