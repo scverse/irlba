@@ -5,3 +5,4 @@ pub mod centered;
 pub mod interface;
 pub mod scaled;
 pub mod simple;
+pub mod sparse;
