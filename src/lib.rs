@@ -14,5 +14,7 @@ pub use options::Options;
 pub mod lanczos;
 pub mod matrix;
 
+pub mod compute;
+
 #[cfg(feature = "pyo3")]
 mod python;
