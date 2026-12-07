@@ -1,7 +1,6 @@
 use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadwriteArray1, PyReadwriteArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-use pyo3_stub_gen::derive::gen_stub_pyfunction;
 
 use crate::Options;
 use crate::compute::compute;
@@ -37,15 +36,15 @@ use convert::{Input, output, with_matrix};
 /// restarts
 ///     Number of restarts performed.
 #[allow(clippy::type_complexity)]
-#[gen_stub_pyfunction]
+#[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
 #[pyo3(signature = (mat, n, out_u=None, out_d=None, out_v=None))]
 fn svds<'py>(
     py: Python<'py>,
-    #[gen_stub(override_type(
+    #[cfg_attr(feature = "stub-gen", gen_stub(override_type(
         type_repr = "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS",
         imports = ("numpy", "numpy.typing", "scipy.sparse", "sparse")
-    ))]
+    )))]
     mat: &Bound<'py, PyAny>,
     n: usize,
     out_u: Option<PyReadwriteArray2<'py, f64>>,
@@ -97,15 +96,15 @@ fn svds<'py>(
 /// restarts
 ///     Number of restarts performed.
 #[allow(clippy::type_complexity)]
-#[gen_stub_pyfunction]
+#[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
 #[pyo3(signature = (mat, n, *, center=true, scale=false))]
 fn pca<'py>(
     py: Python<'py>,
-    #[gen_stub(override_type(
+    #[cfg_attr(feature = "stub-gen", gen_stub(override_type(
         type_repr = "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS",
         imports = ("numpy", "numpy.typing", "scipy.sparse", "sparse")
-    ))]
+    )))]
     mat: &Bound<'py, PyAny>,
     n: usize,
     center: bool,
@@ -142,4 +141,5 @@ mod pymodule {
     use super::{pca, svds};
 }
 
+#[cfg(feature = "stub-gen")]
 pyo3_stub_gen::define_stub_info_gatherer!(stub_info);

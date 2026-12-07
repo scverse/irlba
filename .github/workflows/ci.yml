@@ -41,7 +41,7 @@ jobs:
           python-version: 3.x
       - &stubs
         name: Generate type stubs
-        run: cargo run --bin stub_gen --features pyo3 --locked
+        run: cargo run --bin stub_gen --features stub-gen --locked
       - &build
         name: Build wheels
         uses: PyO3/maturin-action@v1.51.0

@@ -17,7 +17,7 @@ check:
 # sync virtual environment
 venv *args:
     uv venv --allow-existing
-    cargo run --bin stub_gen --features pyo3
+    cargo run --bin stub_gen --features stub-gen
     maturin develop --uv -G test {{args}}
 
 # Runs unit tests

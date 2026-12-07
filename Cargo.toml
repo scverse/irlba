@@ -16,13 +16,15 @@ crate-type = ["cdylib", "rlib"]
 # Generates the type stubs, see https://github.com/PyO3/pyo3/issues/6399 for why not pyo3’s experimental-inspect
 [[bin]]
 name = "stub_gen"
-required-features = ["pyo3"]
+required-features = ["stub-gen"]
 
 [features]
 ## The `extension-module` feature enables using the crate from Python.
 extension-module = ["pyo3", "pyo3/extension-module"]
 ## The `pyo3` feature is for testing Python features.
-pyo3 = ["dep:pyo3", "dep:numpy", "dep:pyo3-stub-gen"]
+pyo3 = ["dep:pyo3", "dep:numpy"]
+## The `stub-gen` feature is for generating Python type stubs (`cargo run --bin stub_gen --features stub-gen`).
+stub-gen = ["pyo3", "dep:pyo3-stub-gen"]
 
 [dependencies]
 document-features = { version = "0.2.7", optional = true }
