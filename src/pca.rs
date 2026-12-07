@@ -7,6 +7,7 @@ use crate::matrix::scaled::ScaledMatrix;
 use crate::options::Options;
 
 use ndarray::{Array1, Array2};
+use rand_core::RngCore;
 
 /// Matrices whose per-column statistics `pca()` can compute for centering and scaling.
 pub trait ColumnStats: Matrix {
@@ -41,7 +42,7 @@ pub trait ColumnStats: Matrix {
 // Note that `scale=true` requires `center=true` to guarantee unit variance along each column.
 // No scaling is performed when the variance of a column is zero, so as to avoid divide-by-zero errors.
 #[allow(clippy::too_many_arguments)]
-pub fn metrics_pca<M: ColumnStats>(
+pub fn metrics_pca<R: RngCore, M: ColumnStats>(
     matrix: &M,
     center: bool,
     scale: bool,
@@ -49,7 +50,7 @@ pub fn metrics_pca<M: ColumnStats>(
     scores: &mut Array2<f64>,
     rotation: &mut Array2<f64>,
     variances: &mut Array1<f64>,
-    options: &Options,
+    options: &mut Options<R>,
 ) -> Result<Metrics, String> {
     let nr = matrix.rows();
     let nc = matrix.cols();
@@ -135,12 +136,12 @@ pub struct PcaResults {
     pub metrics: Metrics,
 }
 
-pub fn pca<M: ColumnStats>(
+pub fn pca<R: RngCore, M: ColumnStats>(
     matrix: &M,
     center: bool,
     scale: bool,
     number: usize,
-    options: &Options,
+    options: &mut Options<R>,
 ) -> Result<PcaResults, String> {
     let mut output = PcaResults::default();
     output.metrics = metrics_pca(

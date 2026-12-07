@@ -5,7 +5,7 @@
 use faer::Mat;
 use ndarray::linalg::general_mat_mul;
 use ndarray::{Array1, Array2, ArrayView2, ShapeBuilder, s};
-use rand_mt::Mt64;
+use rand_core::RngCore;
 
 use crate::lanczos::{LanczosWorkspace, run_lanczos_bidiagonalization};
 use crate::matrix::interface::{Matrix, RealizeWorkspace};
@@ -129,13 +129,13 @@ pub struct Metrics {
     pub converged: bool,
 }
 
-pub fn compute_metrics<M: Matrix>(
+pub fn compute_metrics<R: RngCore, M: Matrix>(
     matrix: &M,
     number: usize,
     outU: &mut Array2<f64>,
     outV: &mut Array2<f64>,
     outD: &mut Array1<f64>,
-    options: &Options,
+    options: &mut Options<R>,
 ) -> Result<Metrics, String> {
     let smaller = matrix.rows().min(matrix.cols());
     let mut requested_number = number;
@@ -180,7 +180,10 @@ pub fn compute_metrics<M: Matrix>(
     // Similar, if smaller = 0, we would have either thrown earlier or set requested_number = 0.
     let work = choose_requested_plus_extra_work_or_smaller(requested_number, extra_work, smaller);
     let mut V = Array2::<f64>::zeros((matrix.cols(), work).f());
-    let mut eng = Mt64::new(options.seed);
+    let tol = options.convergence_tolerance;
+    let svtol_actual = choose_singular_value_tolerance(options);
+    let inv_eps = choose_invariant_tolerance(options);
+    let mut rng = &mut options.rng;
     if let Some(init) = &options.initial {
         if init.len() != V.nrows() {
             return Err("initialization vector does not have expected number of rows".to_string());
@@ -189,7 +192,7 @@ pub fn compute_metrics<M: Matrix>(
     } else {
         // V.col(0) /= V.col(0).norm(): C++ version
         let mut temp_first = Array1::<f64>::zeros(matrix.cols());
-        fill_with_random_normals(&mut temp_first, &mut eng);
+        fill_with_random_normals(&mut temp_first, &mut rng);
         V.column_mut(0).assign(&temp_first);
     }
     let norm0 = V.column(0).dot(&V.column(0)).sqrt();
@@ -211,9 +214,6 @@ pub fn compute_metrics<M: Matrix>(
     let mut res = Array1::<f64>::zeros(work);
 
     let mut prevS = Array1::<f64>::zeros(work);
-    let tol = options.convergence_tolerance;
-    let svtol_actual = choose_singular_value_tolerance(options);
-    let inv_eps = choose_invariant_tolerance(options);
 
     let mut BS = Array1::<f64>::zeros(0);
     let mut BU = Array2::<f64>::zeros((0, 0));
@@ -228,7 +228,7 @@ pub fn compute_metrics<M: Matrix>(
             &mut W,
             &mut V,
             &mut B,
-            &mut eng,
+            &mut rng,
             k,
             inv_eps,
         )?;
@@ -346,7 +346,11 @@ pub struct Results {
 }
 
 // Version of `compute_metrics()` that creates the output matrices itself.
-pub fn compute<M: Matrix>(matrix: &M, number: usize, options: &Options) -> Result<Results, String> {
+pub fn compute<R: RngCore, M: Matrix>(
+    matrix: &M,
+    number: usize,
+    options: &mut Options<R>,
+) -> Result<Results, String> {
     let mut output = Results::default();
     output.metrics = compute_metrics(
         matrix,

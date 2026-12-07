@@ -1,9 +1,52 @@
 //! Conversion between Python objects and the Rust types the algorithms work on.
 
 use ndarray::{Array, Dimension};
+use numpy::random::{BitGenerator, PyBitGenerator, PyBitGeneratorMethods};
 use numpy::{IntoPyArray, PyArray, PyReadonlyArray1, PyReadonlyArray2, PyReadwriteArray};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+
+pub(super) struct NumpyRng(pub BitGenerator);
+
+impl<'a, 'py> FromPyObject<'a, 'py> for NumpyRng {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> Result<Self, Self::Error> {
+        let py = obj.py();
+        static GEN_CLS: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+        let gen_cls = GEN_CLS
+            .import(py, "numpy.random", "Generator")
+            .expect("Failed to get Generator type object");
+        static BIT_GEN_CLS: PyOnceLock<Py<PyType>> = PyOnceLock::new();
+        let bit_gen_cls = BIT_GEN_CLS
+            .import(py, "numpy.random", "BitGenerator")
+            .expect("Failed to get BitGenerator type object");
+
+        let pbg: Bound<PyBitGenerator> = if obj.is_instance(gen_cls)? {
+            obj.getattr("bit_generator")?.cast_into()?
+        } else if obj.is_instance(bit_gen_cls)? {
+            obj.to_owned().cast_into()?
+        } else {
+            // from seed
+            bit_gen_cls.call1((obj,))?.cast_into()?
+        };
+
+        Ok(NumpyRng(pbg.spawn_one()?))
+    }
+}
+
+/// The Python type of what [`Input::new`] accepts.
+#[cfg(feature = "stub-gen")]
+impl pyo3_stub_gen::PyStubType for NumpyRng {
+    fn type_output() -> pyo3_stub_gen::TypeInfo {
+        pyo3_stub_gen::TypeInfo {
+            name: "numpy.random.Generator | numpy.random.BitGenerator | int | numpy.integer | collections.abc.Sequence[int] | numpy.random.SeedSequence".into(),
+            source_module: None,
+            import: ["numpy", "numpy.random", "collections.abc"].map(Into::into).into(),
+            type_refs: Default::default(),
+        }
+    }
+}
 
 /// A dense array, or a CSR/CSC matrix with its buffers converted to the types Rust needs.
 pub(super) enum Input<'py> {
@@ -28,7 +71,7 @@ impl<'py> Input<'py> {
         let format = mat.getattr("format").and_then(|f| f.extract::<String>());
         if !matches!(format.as_deref(), Ok("csr" | "csc" | "gcxs")) {
             if !mat.hasattr("tocsr")? {
-                return Err(dense_err.into());
+                return Err(dense_err);
             }
             // other scipy.sparse formats (incl. BSR, which has `indptr`) and pydata’s COO become scipy CSR
             mat = mat.call_method0("tocsr")?;
@@ -116,6 +159,8 @@ macro_rules! with_matrix {
         }
     };
 }
+use pyo3::sync::PyOnceLock;
+use pyo3::types::PyType;
 pub(super) use with_matrix;
 
 /// Copy `arr` into `out` if given, otherwise hand `arr` over to Python.
