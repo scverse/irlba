@@ -9,7 +9,6 @@ mod sparse_helper;
 use compare::{DEFAULT_TOTAL, expect_equal_matrix, expect_equal_vectors};
 use irlba::matrix::interface::{Matrix, RealizeWorkspace, Workspace};
 use irlba::matrix::sparse::ParallelSparseMatrix;
-use irlba::parallel::EigenThreadScope;
 use ndarray::{Array1, Array2};
 use normal_sampler::create_random_vector;
 use sparse_helper::{create_dense_matrix, simulate_compressed_sparse};
@@ -46,7 +45,6 @@ impl ParallelSparseMatrixTest {
 fn test_basic() {
     for param in sparse_params() {
         let t = ParallelSparseMatrixTest::set_up(param);
-        let _tscope = EigenThreadScope::new(t.nt);
 
         let A = ParallelSparseMatrix::new(t.nr, t.nc, &t.values, &t.indices, &t.nzeros, true, t.nt);
         assert_eq!(A.rows(), t.nr);

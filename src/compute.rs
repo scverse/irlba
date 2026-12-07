@@ -4,7 +4,7 @@
 
 use faer::Mat;
 use ndarray::linalg::general_mat_mul;
-use ndarray::{Array1, Array2, ArrayView2, s};
+use ndarray::{Array1, Array2, ArrayView2, ShapeBuilder, s};
 use rand_mt::Mt64;
 
 use crate::lanczos::{LanczosWorkspace, run_lanczos_bidiagonalization};
@@ -179,7 +179,7 @@ pub fn compute_metrics<M: Matrix>(
     // We know work must be positive at this point, as we would have returned early if requested_number = 0.
     // Similar, if smaller = 0, we would have either thrown earlier or set requested_number = 0.
     let work = choose_requested_plus_extra_work_or_smaller(requested_number, extra_work, smaller);
-    let mut V = Array2::<f64>::zeros((matrix.cols(), work));
+    let mut V = Array2::<f64>::zeros((matrix.cols(), work).f());
     let mut eng = Mt64::new(options.seed);
     if let Some(init) = &options.initial {
         if init.len() != V.nrows() {
@@ -203,9 +203,9 @@ pub fn compute_metrics<M: Matrix>(
     // No need for QR preconditioning when we're dealing with a square matrix.
     let mut lpwork = LanczosWorkspace::new(matrix);
 
-    let mut W = Array2::<f64>::zeros((matrix.rows(), work));
-    let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work));
-    let mut Vtmp = Array2::<f64>::zeros((matrix.cols(), work));
+    let mut W = Array2::<f64>::zeros((matrix.rows(), work).f());
+    let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work).f());
+    let mut Vtmp = Array2::<f64>::zeros((matrix.cols(), work).f());
 
     let mut B = Array2::<f64>::zeros((work, work));
     let mut res = Array1::<f64>::zeros(work);

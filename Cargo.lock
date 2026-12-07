@@ -530,7 +530,6 @@ dependencies = [
  "rand 0.10.4",
  "rand_distr 0.6.0",
  "rand_mt",
- "rand_pcg",
  "rayon",
 ]
 
@@ -1124,15 +1123,6 @@ name = "rand_mt"
 version = "6.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ab79b42e3c44cf58883b476bbcfa5750130c28cb0c6a9bcbc76ad820aed05873"
-dependencies = [
- "rand_core 0.10.1",
-]
-
-[[package]]
-name = "rand_pcg"
-version = "0.10.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eb95882a1e14462c69aea9984bb261293ccfe6022ef8de0eda18bd5afb0052df"
 dependencies = [
  "rand_core 0.10.1",
 ]
