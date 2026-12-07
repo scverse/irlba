@@ -17,6 +17,7 @@ def scipy_svds(m: np.ndarray, n: int) -> object:
     return scipy.sparse.linalg.svds(m, n)
 
 
+# CI deselects the numpy/scipy baselines (see codspeed.yml)
 @pytest.mark.parametrize(
     "impl", [svds, numpy_svd, scipy_svds], ids=["irlba", "numpy", "scipy"]
 )
