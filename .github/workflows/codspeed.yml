@@ -1,0 +1,23 @@
+name: CodSpeed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write  # OIDC auth for CodSpeed
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.3.3
+      - run: uv venv && uvx maturin develop --uv --release -G test
+      - uses: CodSpeedHQ/action@v5.8.0
+        with:
+          mode: simulation
+          run: uv run --no-sync pytest tests/test_bench.py --codspeed
