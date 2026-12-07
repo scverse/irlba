@@ -6,7 +6,7 @@ use std::sync::Mutex;
 
 use ndarray::{Array1, Array2, ArrayView2};
 
-use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
+use super::interface::{Matrix, RealizeWorkspace, Workspace};
 use crate::parallel::parallelize;
 
 struct ParallelSparseMatrixCore<'a> {
@@ -239,7 +239,7 @@ fn split_at_boundaries<'b>(output: &'b mut [f64], bounds: &[usize]) -> Vec<Mutex
     pieces
 }
 
-struct ParallelSparseWorkspace<'a> {
+pub struct ParallelSparseWorkspace<'a> {
     my_core: &'a ParallelSparseMatrixCore<'a>,
     my_thread_buffers: Vec<Mutex<Vec<f64>>>,
 }
@@ -271,7 +271,7 @@ impl Workspace for ParallelSparseWorkspace<'_> {
     }
 }
 
-struct ParallelSparseAdjointWorkspace<'a> {
+pub struct ParallelSparseAdjointWorkspace<'a> {
     my_core: &'a ParallelSparseMatrixCore<'a>,
     my_thread_buffers: Vec<Mutex<Vec<f64>>>,
 }
@@ -291,7 +291,7 @@ impl<'a> ParallelSparseAdjointWorkspace<'a> {
     }
 }
 
-impl AdjointWorkspace for ParallelSparseAdjointWorkspace<'_> {
+impl Workspace for ParallelSparseAdjointWorkspace<'_> {
     fn multiply(&mut self, right: &Array1<f64>, output: &mut Array1<f64>) {
         if self.my_core.get_column_major() {
             self.my_core.direct_multiply(right, output);
@@ -302,7 +302,7 @@ impl AdjointWorkspace for ParallelSparseAdjointWorkspace<'_> {
     }
 }
 
-struct ParallelSparseRealizeWorkspace<'a> {
+pub struct ParallelSparseRealizeWorkspace<'a> {
     my_core: &'a ParallelSparseMatrixCore<'a>,
 }
 
@@ -398,6 +398,19 @@ impl<'a> ParallelSparseMatrix<'a> {
 }
 
 impl Matrix for ParallelSparseMatrix<'_> {
+    type Work<'a>
+        = ParallelSparseWorkspace<'a>
+    where
+        Self: 'a;
+    type AdjointWork<'a>
+        = ParallelSparseAdjointWorkspace<'a>
+    where
+        Self: 'a;
+    type RealizeWork<'a>
+        = ParallelSparseRealizeWorkspace<'a>
+    where
+        Self: 'a;
+
     fn rows(&self) -> usize {
         self.my_core.rows()
     }
@@ -406,15 +419,15 @@ impl Matrix for ParallelSparseMatrix<'_> {
         self.my_core.cols()
     }
 
-    fn new_workspace(&self) -> impl Workspace {
+    fn new_workspace(&self) -> Self::Work<'_> {
         ParallelSparseWorkspace::new(&self.my_core)
     }
 
-    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+    fn new_adjoint_workspace(&self) -> Self::AdjointWork<'_> {
         ParallelSparseAdjointWorkspace::new(&self.my_core)
     }
 
-    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+    fn new_realize_workspace(&self) -> Self::RealizeWork<'_> {
         ParallelSparseRealizeWorkspace::new(&self.my_core)
     }
 }

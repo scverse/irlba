@@ -3,7 +3,6 @@
 mod normal_sampler;
 
 use irlba::lanczos::{LanczosWorkspace, orthogonalize_vector, run_lanczos_bidiagonalization};
-use irlba::matrix::interface::Matrix;
 use irlba::options::{Options, choose_invariant_tolerance};
 use ndarray::{Array2, array, s};
 use normal_sampler::NormalSampler;
@@ -130,12 +129,7 @@ fn basic_test() {
         let wrapper = t.A.view();
 
         let mut eng = Mt64::new(50);
-        let mut init = LanczosWorkspace::new(
-            wrapper.rows(),
-            wrapper.cols(),
-            wrapper.new_workspace(),
-            wrapper.new_adjoint_workspace(),
-        );
+        let mut init = LanczosWorkspace::new(&wrapper);
 
         let inv_eps = choose_invariant_tolerance(&Options::default());
         run_lanczos_bidiagonalization(
@@ -177,12 +171,7 @@ fn restart_test() {
 
         let mut eng = Mt64::new(50);
         let inv_eps = choose_invariant_tolerance(&Options::default());
-        let mut init = LanczosWorkspace::new(
-            wrapper.rows(),
-            wrapper.cols(),
-            wrapper.new_workspace(),
-            wrapper.new_adjoint_workspace(),
-        );
+        let mut init = LanczosWorkspace::new(&wrapper);
 
         // Computing the bidiagonlization for the first half of the working dimensions.
         let mid = t.work / 2;
@@ -213,12 +202,7 @@ fn restart_test() {
         // filled in by the residual error in the IRLBA loop, see Equation 3.6).
 
         let mut eng2 = Mt64::new(50);
-        let mut init2 = LanczosWorkspace::new(
-            wrapper.rows(),
-            wrapper.cols(),
-            wrapper.new_workspace(),
-            wrapper.new_adjoint_workspace(),
-        );
+        let mut init2 = LanczosWorkspace::new(&wrapper);
         run_lanczos_bidiagonalization(
             &mut init2, &mut t.W, &mut t.V, &mut t.B, &mut eng2, 0, inv_eps,
         )

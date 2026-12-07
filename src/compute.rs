@@ -201,12 +201,7 @@ pub fn compute_metrics<M: Matrix>(
     let mut k: usize = 0;
 
     // No need for QR preconditioning when we're dealing with a square matrix.
-    let mut lpwork = LanczosWorkspace::new(
-        matrix.rows(),
-        matrix.cols(),
-        matrix.new_workspace(),
-        matrix.new_adjoint_workspace(),
-    );
+    let mut lpwork = LanczosWorkspace::new(matrix);
 
     let mut W = Array2::<f64>::zeros((matrix.rows(), work));
     let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work));

@@ -7,7 +7,7 @@ mod normal_sampler;
 mod sparse_helper;
 
 use compare::{DEFAULT_TOTAL, expect_equal_matrix, expect_equal_vectors};
-use irlba::matrix::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
+use irlba::matrix::interface::{Matrix, RealizeWorkspace, Workspace};
 use irlba::matrix::sparse::ParallelSparseMatrix;
 use irlba::parallel::EigenThreadScope;
 use ndarray::{Array1, Array2};

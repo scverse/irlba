@@ -2,9 +2,9 @@
 
 use ndarray::{Array1, Array2, ArrayView2};
 
-use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
+use super::interface::{Matrix, RealizeWorkspace, Workspace};
 
-struct CenteredWorkspace<'a, W> {
+pub struct CenteredWorkspace<'a, W: Workspace> {
     my_work: W,
     my_center: &'a Array1<f64>,
 }
@@ -28,12 +28,12 @@ impl<W: Workspace> Workspace for CenteredWorkspace<'_, W> {
     }
 }
 
-struct CenteredAdjointWorkspace<'a, W> {
+pub struct CenteredAdjointWorkspace<'a, W: Workspace> {
     my_work: W,
     my_center: &'a Array1<f64>,
 }
 
-impl<'a, W: AdjointWorkspace> CenteredAdjointWorkspace<'a, W> {
+impl<'a, W: Workspace> CenteredAdjointWorkspace<'a, W> {
     fn new(work: W, center: &'a Array1<f64>) -> Self {
         Self {
             my_work: work,
@@ -42,7 +42,7 @@ impl<'a, W: AdjointWorkspace> CenteredAdjointWorkspace<'a, W> {
     }
 }
 
-impl<W: AdjointWorkspace> AdjointWorkspace for CenteredAdjointWorkspace<'_, W> {
+impl<W: Workspace> Workspace for CenteredAdjointWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         self.my_work.multiply(right, out);
         let beta = right.sum();
@@ -50,7 +50,7 @@ impl<W: AdjointWorkspace> AdjointWorkspace for CenteredAdjointWorkspace<'_, W> {
     }
 }
 
-struct CenteredRealizeWorkspace<'a, W> {
+pub struct CenteredRealizeWorkspace<'a, W: RealizeWorkspace> {
     my_work: W,
     my_center: &'a Array1<f64>,
 }
@@ -92,6 +92,19 @@ impl<'a, M: Matrix> CenteredMatrix<'a, M> {
 }
 
 impl<M: Matrix> Matrix for CenteredMatrix<'_, M> {
+    type Work<'a>
+        = CenteredWorkspace<'a, M::Work<'a>>
+    where
+        Self: 'a;
+    type AdjointWork<'a>
+        = CenteredAdjointWorkspace<'a, M::AdjointWork<'a>>
+    where
+        Self: 'a;
+    type RealizeWork<'a>
+        = CenteredRealizeWorkspace<'a, M::RealizeWork<'a>>
+    where
+        Self: 'a;
+
     fn rows(&self) -> usize {
         self.my_matrix.rows()
     }
@@ -100,15 +113,15 @@ impl<M: Matrix> Matrix for CenteredMatrix<'_, M> {
         self.my_matrix.cols()
     }
 
-    fn new_workspace(&self) -> impl Workspace {
+    fn new_workspace(&self) -> Self::Work<'_> {
         CenteredWorkspace::new(self.my_matrix.new_workspace(), self.my_center)
     }
 
-    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+    fn new_adjoint_workspace(&self) -> Self::AdjointWork<'_> {
         CenteredAdjointWorkspace::new(self.my_matrix.new_adjoint_workspace(), self.my_center)
     }
 
-    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+    fn new_realize_workspace(&self) -> Self::RealizeWork<'_> {
         CenteredRealizeWorkspace::new(self.my_matrix.new_realize_workspace(), self.my_center)
     }
 }

@@ -7,7 +7,7 @@ mod normal_sampler;
 
 use compare::{DEFAULT_TOTAL, DIVIDE_VALUES, expect_equal_matrix, expect_equal_vectors};
 
-use irlba::matrix::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
+use irlba::matrix::interface::{Matrix as _, RealizeWorkspace, Workspace};
 use irlba::matrix::scaled::ScaledMatrix;
 use ndarray::{Array1, Array2};
 use normal_sampler::{create_random_matrix, create_random_vector};
