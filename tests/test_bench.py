@@ -22,8 +22,22 @@ def scipy_svds(m: np.ndarray, n: int) -> object:
     "impl", [svds, numpy_svd, scipy_svds], ids=["irlba", "numpy", "scipy"]
 )
 @pytest.mark.parametrize(("shape", "n"), [((1000, 200), 10), ((2000, 300), 20)])
+@pytest.mark.parametrize("fmt", ["dense", "csr", "csc"])
 def test_svd_bench(
-    benchmark, impl: Callable[[np.ndarray, int], object], shape: tuple[int, int], n: int
+    benchmark,
+    impl: Callable[[np.ndarray, int], object],
+    shape: tuple[int, int],
+    n: int,
+    fmt: str,
 ) -> None:
-    m = np.random.default_rng(0).normal(size=shape)
+    rng = np.random.default_rng(0)
+    if fmt == "dense":
+        m = rng.normal(size=shape)
+    elif impl is numpy_svd:
+        pytest.skip("numpy has no sparse SVD")
+    else:
+        # scale up to store as many values as the dense case
+        density = 0.1
+        shape = tuple(round(s / density**0.5) for s in shape)
+        m = scipy.sparse.random_array(shape, density=density, format=fmt, rng=rng)
     benchmark(impl, m, n)

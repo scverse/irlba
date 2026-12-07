@@ -16,3 +16,6 @@ pub mod pca;
 
 #[cfg(feature = "pyo3")]
 mod python;
+#[cfg(feature = "pyo3")]
+#[doc(hidden)]
+pub use python::stub_info;

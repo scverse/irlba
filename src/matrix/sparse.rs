@@ -5,6 +5,7 @@
 use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
 
 use super::interface::{Matrix, RealizeWorkspace, Workspace};
+use crate::pca::ColumnStats;
 use rayon::prelude::*;
 
 struct ParallelSparseMatrixCore<'a> {
@@ -381,6 +382,39 @@ impl<'a> ParallelSparseMatrix<'a> {
 
     pub fn get_primary_boundaries(&self) -> &[usize] {
         self.my_core.get_primary_boundaries()
+    }
+}
+
+impl ColumnStats for ParallelSparseMatrix<'_> {
+    fn column_stats(&self, center: bool) -> (Array1<f64>, Array1<f64>) {
+        let core = &self.my_core;
+        let entries = || {
+            (0..core.my_primary_dim).flat_map(move |p| {
+                (core.my_ptrs[p]..core.my_ptrs[p + 1]).map(move |s| {
+                    let col = if core.my_column_major {
+                        p
+                    } else {
+                        core.my_indices[s] as usize
+                    };
+                    (col, core.my_values[s])
+                })
+            })
+        };
+        let nr = core.rows() as f64;
+        let mut means = Array1::zeros(core.cols());
+        if center {
+            for (c, x) in entries() {
+                means[c] += x;
+            }
+            means /= nr;
+        }
+        // Start as if all entries were zero, then swap in each stored value's deviation.
+        let mut sum_sq = means.mapv(|m| nr * m * m);
+        for (c, x) in entries() {
+            let m = means[c];
+            sum_sq[c] += (x - m) * (x - m) - m * m;
+        }
+        (means, sum_sq)
     }
 }
 
