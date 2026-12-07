@@ -1,9 +1,10 @@
 use irlba::Options;
 use irlba::options::{choose_invariant_tolerance, choose_singular_value_tolerance};
+use rand_mt::Mt64;
 
 #[test]
 fn test_invariant_tolerance() {
-    let mut opt = Options::default();
+    let mut opt = Options::with_rng(Mt64::new(5489));
     let def = choose_invariant_tolerance(&opt);
     assert!(def > 0.0);
 
@@ -16,7 +17,7 @@ fn test_invariant_tolerance() {
 
 #[test]
 fn test_singular_value_tolerance() {
-    let mut opt = Options::default();
+    let mut opt = Options::with_rng(Mt64::new(5489));
     let def = choose_singular_value_tolerance(&opt);
     assert_eq!(def, opt.convergence_tolerance);
 

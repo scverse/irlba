@@ -1,4 +1,6 @@
-use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadwriteArray1, PyReadwriteArray2};
+use numpy::{
+    IntoPyArray, PyArray1, PyArray2, PyReadwriteArray1, PyReadwriteArray2, random::BitGenerator,
+};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -6,7 +8,7 @@ use crate::Options;
 use crate::compute::compute;
 
 mod convert;
-use convert::{Input, output, with_matrix};
+use convert::{Input, NumpyRng, output, with_matrix};
 
 /// Compute SVDs of a matrix using the IRLBA algorithm.
 ///
@@ -38,11 +40,12 @@ use convert::{Input, output, with_matrix};
 #[allow(clippy::type_complexity)]
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
-#[pyo3(signature = (mat, n, out_u=None, out_d=None, out_v=None))]
+#[pyo3(signature = (mat, n, *, rng=None, out_u=None, out_d=None, out_v=None))]
 fn svds<'py>(
     py: Python<'py>,
     mat: Input<'py>,
     n: usize,
+    rng: Option<NumpyRng>,
     out_u: Option<PyReadwriteArray2<'py, f64>>,
     out_d: Option<PyReadwriteArray1<'py, f64>>,
     out_v: Option<PyReadwriteArray2<'py, f64>>,
@@ -53,7 +56,12 @@ fn svds<'py>(
     bool,
     usize,
 )> {
-    let res = with_matrix!(mat, |m| compute(m, n, &Options::default())
+    let rng = match rng {
+        Some(rng) => rng.0,
+        None => BitGenerator::new(py, Default::default())?,
+    };
+    let mut options = Options::with_rng(rng);
+    let res = with_matrix!(mat, |m| compute(m, n, &mut options)
         .map_err(PyValueError::new_err))?;
     Ok((
         output(py, res.U, out_u, "out_u")?,
@@ -93,11 +101,12 @@ fn svds<'py>(
 #[allow(clippy::type_complexity)]
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
-#[pyo3(signature = (mat, n, *, center=true, scale=false))]
+#[pyo3(signature = (mat, n, *, rng=None, center=true, scale=false))]
 fn pca<'py>(
     py: Python<'py>,
     mat: Input<'py>,
     n: usize,
+    rng: Option<NumpyRng>,
     center: bool,
     scale: bool,
 ) -> PyResult<(
@@ -107,14 +116,13 @@ fn pca<'py>(
     bool,
     usize,
 )> {
-    let res = with_matrix!(mat, |m| crate::pca::pca(
-        m,
-        center,
-        scale,
-        n,
-        &Options::default()
-    )
-    .map_err(PyValueError::new_err))?;
+    let rng = match rng {
+        Some(rng) => rng.0,
+        None => BitGenerator::new(py, Default::default())?,
+    };
+    let mut options = Options::with_rng(rng);
+    let res = with_matrix!(mat, |m| crate::pca::pca(m, center, scale, n, &mut options)
+        .map_err(PyValueError::new_err))?;
     Ok((
         res.scores.into_pyarray(py),
         res.rotation.into_pyarray(py),

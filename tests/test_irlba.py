@@ -53,7 +53,7 @@ def test_irlba(m: np.ndarray, to_mat: Callable[[np.ndarray], object]) -> None:
     assert v.shape == (30, 3)
 
     out = np.empty((50, 3)), np.empty(3), np.empty((30, 3))
-    res = svds(mat, 3, *out)
+    res = svds(mat, 3, out_u=out[0], out_d=out[1], out_v=out[2])
     assert all(r is o for r, o in zip(res, out))
     np.testing.assert_allclose(res[1], d)
 

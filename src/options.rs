@@ -1,9 +1,10 @@
 //! Options for IRLBA.
 use ndarray::Array1;
+use rand_core::RngCore;
 
 /// Options for running IRLBA in compute and pca.
 #[derive(Debug, Clone)]
-pub struct Options {
+pub struct Options<R: RngCore> {
     /// Tolerance for defining invariant subspaces.
     /// This is used as the lower bound for the L2 norm for the subspace vectors;
     /// below this bound, vectors are treated as all-zero and are instead filled with random draws from a normal distribution.
@@ -49,15 +50,15 @@ pub struct Options {
     pub cap_number: bool,
 
     /// Seed for the creation of random vectors, primarily during initialization of the IRLBA algorithm.
-    pub seed: u64,
+    pub rng: R,
 
     /// Pointer to the initial values of the first right singular vector.
     /// This should have length equal to the number of columns of the input `matrix` in `compute()` or `pca()`.
     pub initial: Option<Array1<f64>>,
 }
 
-impl Default for Options {
-    fn default() -> Self {
+impl<R: RngCore> Options<R> {
+    pub fn with_rng(rng: R) -> Options<R> {
         Self {
             invariant_subspace_tolerance: None,
             convergence_tolerance: 1e-5,
@@ -67,20 +68,20 @@ impl Default for Options {
             exact_for_small_matrix: true,
             exact_for_large_number: true,
             cap_number: false,
-            seed: 5489,
+            rng,
             initial: None,
         }
     }
 }
 
-pub fn choose_invariant_tolerance(options: &Options) -> f64 {
+pub fn choose_invariant_tolerance<R: RngCore>(options: &Options<R>) -> f64 {
     match options.invariant_subspace_tolerance {
         Some(tol) if tol >= 0.0 => tol,
         _ => f64::EPSILON.powf(0.8),
     }
 }
 
-pub fn choose_singular_value_tolerance(options: &Options) -> f64 {
+pub fn choose_singular_value_tolerance<R: RngCore>(options: &Options<R>) -> f64 {
     match options.singular_value_ratio_tolerance {
         Some(svtol) if svtol >= 0.0 => svtol,
         _ => options.convergence_tolerance,
