@@ -4,6 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "irlba"
+readme = "README.md"
 authors = [
     { name = 'Philipp A.', email = 'github@phil.red' },
     { name = 'Amalia Karesh', email = 'kareshamal@gmail.com' },
