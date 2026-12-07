@@ -2,12 +2,10 @@
 
 //! Sparse matrix with parallelized multiplication.
 
-use std::sync::Mutex;
-
-use ndarray::{Array1, Array2, ArrayView2};
+use ndarray::{Array1, Array2, ArrayView1, ArrayView2};
 
 use super::interface::{Matrix, RealizeWorkspace, Workspace};
-use crate::parallel::parallelize;
+use rayon::prelude::*;
 
 struct ParallelSparseMatrixCore<'a> {
     my_primary_dim: usize,
@@ -114,7 +112,7 @@ impl<'a> ParallelSparseMatrixCore<'a> {
     fn indirect_multiply(
         &self,
         rhs: &Array1<f64>,
-        thread_buffers: &[Mutex<Vec<f64>>],
+        thread_buffers: &mut [Vec<f64>],
         output: &mut Array1<f64>,
     ) {
         if self.my_num_threads == 1 {
@@ -130,32 +128,23 @@ impl<'a> ParallelSparseMatrixCore<'a> {
             return;
         }
 
-        {
-            // In C++ the lambda writes through a raw pointer, and nothing stops two threads from
-            // writing the same memory.
-            let output_slot = Mutex::new(output.as_slice_mut().expect("output is contiguous"));
-
-            parallelize(self.my_num_threads as usize, |t| {
-                // Using a separate buffer for the other threads to avoid false
-                // sharing. On first use, each buffer is allocated within each
-                // thread to give malloc a chance of using thread-specific arenas.
-                if t != 0 {
-                    let mut curbuffer = thread_buffers[t - 1].lock().unwrap();
-                    curbuffer.resize(self.my_secondary_dim, 0.0);
-                    self.indirect_multiply_thread(t, rhs, &mut curbuffer);
-                } else {
-                    let mut optr = output_slot.lock().unwrap();
-                    self.indirect_multiply_thread(t, rhs, &mut optr);
-                }
-            });
-        }
-
         debug_assert_eq!(thread_buffers.len(), self.my_num_threads as usize - 1);
-        for buffer in thread_buffers {
-            let buffer = buffer.lock().unwrap();
-            for x in 0..self.my_secondary_dim {
-                output[x] += buffer[x];
-            }
+        // Task 0 writes into `output`, the others into their own buffer to avoid false sharing.
+        // shortcut: buffers are allocated on the calling thread, not per worker as in C++
+        // (malloc arenas); revisit if profiling shows allocator contention.
+        for buffer in thread_buffers.iter_mut() {
+            buffer.resize(self.my_secondary_dim, 0.0);
+        }
+        let output_slice = output.as_slice_mut().expect("output is contiguous");
+        std::iter::once(output_slice)
+            .chain(thread_buffers.iter_mut().map(Vec::as_mut_slice))
+            .collect::<Vec<_>>()
+            .into_par_iter()
+            .enumerate()
+            .for_each(|(t, optr)| self.indirect_multiply_thread(t, rhs, optr));
+
+        for buffer in thread_buffers.iter() {
+            *output += &ArrayView1::from(buffer.as_slice());
         }
     }
 
@@ -190,12 +179,10 @@ impl<'a> ParallelSparseMatrixCore<'a> {
         let output_slice = output.as_slice_mut().expect("output is contiguous");
         let pieces = split_at_boundaries(output_slice, &self.my_primary_boundaries);
 
-        parallelize(self.my_num_threads as usize, |t| {
+        pieces.into_par_iter().enumerate().for_each(|(t, piece)| {
             let curstart = self.my_primary_boundaries[t];
-            let curend = self.my_primary_boundaries[t + 1];
-            let mut piece = pieces[t].lock().unwrap();
-            for c in curstart..curend {
-                piece[c - curstart] = self.column_dot_product(c, rhs);
+            for (offset, out) in piece.iter_mut().enumerate() {
+                *out = self.column_dot_product(curstart + offset, rhs);
             }
         });
     }
@@ -228,12 +215,12 @@ impl<'a> ParallelSparseMatrixCore<'a> {
 }
 
 // helper to split output into consecutive pieces
-fn split_at_boundaries<'b>(output: &'b mut [f64], bounds: &[usize]) -> Vec<Mutex<&'b mut [f64]>> {
+fn split_at_boundaries<'b>(output: &'b mut [f64], bounds: &[usize]) -> Vec<&'b mut [f64]> {
     let mut pieces = Vec::with_capacity(bounds.len() - 1);
     let mut rest = output;
     for t in 0..bounds.len() - 1 {
         let (piece, tail) = rest.split_at_mut(bounds[t + 1] - bounds[t]);
-        pieces.push(Mutex::new(piece));
+        pieces.push(piece);
         rest = tail;
     }
     pieces
@@ -241,7 +228,7 @@ fn split_at_boundaries<'b>(output: &'b mut [f64], bounds: &[usize]) -> Vec<Mutex
 
 pub struct ParallelSparseWorkspace<'a> {
     my_core: &'a ParallelSparseMatrixCore<'a>,
-    my_thread_buffers: Vec<Mutex<Vec<f64>>>,
+    my_thread_buffers: Vec<Vec<f64>>,
 }
 
 impl<'a> ParallelSparseWorkspace<'a> {
@@ -249,7 +236,7 @@ impl<'a> ParallelSparseWorkspace<'a> {
         let mut my_thread_buffers = Vec::new();
         if core.get_num_threads() > 1 && core.get_column_major() {
             for _ in 0..core.get_num_threads() - 1 {
-                my_thread_buffers.push(Mutex::new(Vec::new()));
+                my_thread_buffers.push(Vec::new());
             }
         }
 
@@ -264,7 +251,7 @@ impl Workspace for ParallelSparseWorkspace<'_> {
     fn multiply(&mut self, right: &Array1<f64>, output: &mut Array1<f64>) {
         if self.my_core.get_column_major() {
             self.my_core
-                .indirect_multiply(right, &self.my_thread_buffers, output);
+                .indirect_multiply(right, &mut self.my_thread_buffers, output);
         } else {
             self.my_core.direct_multiply(right, output);
         }
@@ -273,7 +260,7 @@ impl Workspace for ParallelSparseWorkspace<'_> {
 
 pub struct ParallelSparseAdjointWorkspace<'a> {
     my_core: &'a ParallelSparseMatrixCore<'a>,
-    my_thread_buffers: Vec<Mutex<Vec<f64>>>,
+    my_thread_buffers: Vec<Vec<f64>>,
 }
 
 impl<'a> ParallelSparseAdjointWorkspace<'a> {
@@ -281,7 +268,7 @@ impl<'a> ParallelSparseAdjointWorkspace<'a> {
         let mut my_thread_buffers = Vec::new();
         if core.get_num_threads() > 1 && !core.get_column_major() {
             for _ in 0..core.get_num_threads() - 1 {
-                my_thread_buffers.push(Mutex::new(Vec::new()));
+                my_thread_buffers.push(Vec::new());
             }
         }
         Self {
@@ -297,7 +284,7 @@ impl Workspace for ParallelSparseAdjointWorkspace<'_> {
             self.my_core.direct_multiply(right, output);
         } else {
             self.my_core
-                .indirect_multiply(right, &self.my_thread_buffers, output);
+                .indirect_multiply(right, &mut self.my_thread_buffers, output);
         }
     }
 }

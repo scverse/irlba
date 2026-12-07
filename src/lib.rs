@@ -4,9 +4,6 @@
 
 pub mod utils;
 
-pub mod parallel;
-mod subpar;
-
 pub mod options;
 pub use options::Options;
 
