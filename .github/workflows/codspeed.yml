@@ -10,6 +10,10 @@ permissions:
   contents: read
   id-token: write  # OIDC auth for CodSpeed
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   benchmarks:
     runs-on: ubuntu-26.04
@@ -20,4 +24,5 @@ jobs:
       - uses: CodSpeedHQ/action@v5.8.1
         with:
           mode: simulation
-          run: uv run --no-sync pytest tests/test_bench.py --codspeed
+          # baselines only locally: under valgrind they cost most of the time and never change
+          run: uv run --no-sync pytest tests/test_bench.py --codspeed -k "not numpy and not scipy"
