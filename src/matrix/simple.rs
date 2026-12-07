@@ -1,9 +1,10 @@
 //! Port of `include/irlba/Matrix/simple.hpp` from libscran/irlba.
 
 use ndarray::linalg::general_mat_vec_mul;
-use ndarray::{Array1, Array2, ArrayView2, Axis};
+use ndarray::{Array1, Array2, ArrayView2, Axis, Zip};
 
 use super::interface::{Matrix, RealizeWorkspace, Workspace};
+use crate::pca::ColumnStats;
 
 /// `output = a · right`, reading `a` in memory order.
 fn matvec(a: &ArrayView2<f64>, right: &Array1<f64>, output: &mut Array1<f64>) {
@@ -30,6 +31,19 @@ impl RealizeWorkspace for ArrayView2<'_, f64> {
         // C++: `if constexpr(is_same) { return my_matrix; }`.
         // Here the matrix is always a dense f64 matrix, so it is always "the same" and never copied.
         self.view()
+    }
+}
+
+impl ColumnStats for ArrayView2<'_, f64> {
+    fn column_stats(&self, center: bool) -> (Array1<f64>, Array1<f64>) {
+        let means = center
+            .then(|| self.mean_axis(Axis(0)))
+            .flatten()
+            .unwrap_or_else(|| Array1::zeros(self.ncols()));
+        let sum_sq = Zip::from(self.columns())
+            .and(&means)
+            .map_collect(|col, &m| col.fold(0.0, |acc, &x| acc + (x - m) * (x - m)));
+        (means, sum_sq)
     }
 }
 

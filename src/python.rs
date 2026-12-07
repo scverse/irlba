@@ -1,20 +1,19 @@
-use ndarray::{Array, Dimension};
-use numpy::{
-    IntoPyArray, PyArray, PyArray1, PyArray2, PyReadonlyArray2, PyReadwriteArray,
-    PyReadwriteArray1, PyReadwriteArray2,
-};
+use numpy::{IntoPyArray, PyArray1, PyArray2, PyReadwriteArray1, PyReadwriteArray2};
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 use crate::Options;
 use crate::compute::compute;
 
+mod convert;
+use convert::{Input, output, with_matrix};
+
 /// Compute SVDs of a matrix using the IRLBA algorithm.
 ///
 /// Parameters
 /// ----------
 /// mat
-///     Matrix to be decomposed.
+///     Matrix to be decomposed: a dense array, or a sparse matrix from :mod:`scipy.sparse` or `sparse`.
 /// n
 ///     Number of singular values to compute.
 /// out_u
@@ -37,10 +36,12 @@ use crate::compute::compute;
 /// restarts
 ///     Number of restarts performed.
 #[allow(clippy::type_complexity)]
+#[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
 #[pyo3(signature = (mat, n, out_u=None, out_d=None, out_v=None))]
 fn svds<'py>(
-    mat: PyReadonlyArray2<'py, f64>,
+    py: Python<'py>,
+    mat: Input<'py>,
     n: usize,
     out_u: Option<PyReadwriteArray2<'py, f64>>,
     out_d: Option<PyReadwriteArray1<'py, f64>>,
@@ -52,10 +53,8 @@ fn svds<'py>(
     bool,
     usize,
 )> {
-    let py = mat.py();
-    let view = mat.as_array();
-    let res =
-        py.detach(|| compute(&view, n, &Options::default()).map_err(PyValueError::new_err))?;
+    let res = with_matrix!(mat, |m| compute(m, n, &Options::default())
+        .map_err(PyValueError::new_err))?;
     Ok((
         output(py, res.U, out_u, "out_u")?,
         output(py, res.D, out_d, "out_d")?,
@@ -70,7 +69,8 @@ fn svds<'py>(
 /// Parameters
 /// ----------
 /// mat
-///     Matrix with observations as rows and features as columns.
+///     Matrix with observations as rows and features as columns:
+///     a dense array, or a sparse matrix from :mod:`scipy.sparse` or `sparse`.
 /// n
 ///     Number of principal components to compute.
 /// center
@@ -91,10 +91,12 @@ fn svds<'py>(
 /// restarts
 ///     Number of restarts performed.
 #[allow(clippy::type_complexity)]
+#[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
 #[pyo3(signature = (mat, n, *, center=true, scale=false))]
 fn pca<'py>(
-    mat: PyReadonlyArray2<'py, f64>,
+    py: Python<'py>,
+    mat: Input<'py>,
     n: usize,
     center: bool,
     scale: bool,
@@ -105,11 +107,14 @@ fn pca<'py>(
     bool,
     usize,
 )> {
-    let py = mat.py();
-    let view = mat.as_array();
-    let res = py.detach(|| {
-        crate::pca::pca(view, center, scale, n, &Options::default()).map_err(PyValueError::new_err)
-    })?;
+    let res = with_matrix!(mat, |m| crate::pca::pca(
+        m,
+        center,
+        scale,
+        n,
+        &Options::default()
+    )
+    .map_err(PyValueError::new_err))?;
     Ok((
         res.scores.into_pyarray(py),
         res.rotation.into_pyarray(py),
@@ -119,31 +124,12 @@ fn pca<'py>(
     ))
 }
 
-/// Copy `arr` into `out` if given, otherwise hand `arr` over to Python.
-fn output<'py, D: Dimension>(
-    py: Python<'py>,
-    arr: Array<f64, D>,
-    out: Option<PyReadwriteArray<'py, f64, D>>,
-    name: &str,
-) -> PyResult<Bound<'py, PyArray<f64, D>>> {
-    let Some(mut out) = out else {
-        return Ok(arr.into_pyarray(py));
-    };
-    let mut view = out.as_array_mut();
-    if view.shape() != arr.shape() {
-        return Err(PyValueError::new_err(format!(
-            "{name} has shape {:?}, expected {:?}",
-            view.shape(),
-            arr.shape()
-        )));
-    }
-    view.assign(&arr);
-    Ok((**out).clone())
-}
-
 /// IRLBA for approximate SVD.
 #[pymodule(name = "irlba")]
 mod pymodule {
     #[pymodule_export]
     use super::{pca, svds};
 }
+
+#[cfg(feature = "stub-gen")]
+pyo3_stub_gen::define_stub_info_gatherer!(stub_info);

@@ -17,7 +17,8 @@ check:
 # sync virtual environment
 venv *args:
     uv venv --allow-existing
-    maturin develop --uv --generate-stubs -G test {{args}}
+    cargo run --bin stub_gen --features stub-gen
+    maturin develop --uv -G test {{args}}
 
 # Runs unit tests
 test: test-rs test-py
@@ -25,7 +26,7 @@ test: test-rs test-py
 test-rs: venv
     cargo hack --feature-powerset --skip=extension-module test --locked
 test-py: venv
-    uv run pytest -v
+    uv run --no-sync pytest -v
 
 # Build documentation
 doc:
@@ -37,4 +38,4 @@ fmt *args:
 
 # Run benchmarks (walltime, locally)
 bench: (venv "--release")
-    uv run pytest tests/test_bench.py --codspeed
+    uv run --no-sync pytest tests/test_bench.py --codspeed

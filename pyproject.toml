@@ -4,6 +4,7 @@ build-backend = "maturin"
 
 [project]
 name = "irlba"
+readme = "README.md"
 authors = [
     { name = 'Philipp A.', email = 'github@phil.red' },
     { name = 'Amalia Karesh', email = 'kareshamal@gmail.com' },
@@ -18,7 +19,10 @@ license = "GPL-3.0-or-later"
 dynamic = ["version"]
 
 [dependency-groups]
-test = ["pytest", "pytest-codspeed", "numpy", "scipy"]
+test = ["pytest", "pytest-codspeed", "numpy", "scipy", "sparse"]
 
 [tool.maturin]
 features = ["extension-module"]
+
+[tool.ruff]
+lint.isort.known-first-party = ["irlba"]
