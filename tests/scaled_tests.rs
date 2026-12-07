@@ -6,9 +6,9 @@ mod compare;
 mod normal_sampler;
 
 use compare::{DEFAULT_TOTAL, DIVIDE_VALUES, expect_equal_matrix, expect_equal_vectors};
-use irlba::matrix::interface::Matrix;
+
+use irlba::matrix::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 use irlba::matrix::scaled::ScaledMatrix;
-use irlba::matrix::simple::SimpleMatrix;
 use ndarray::{Array1, Array2};
 use normal_sampler::{create_random_matrix, create_random_vector};
 
@@ -34,7 +34,7 @@ impl ScaledTest {
 fn test_basic() {
     let t = ScaledTest::set_up();
     for divide in DIVIDE_VALUES {
-        let wrapped = SimpleMatrix::new(t.A.view());
+        let wrapped = t.A.view();
         {
             let scaled = ScaledMatrix::new(&wrapped, &t.B1, true, divide);
             assert_eq!(scaled.rows(), t.A.nrows());
@@ -83,7 +83,7 @@ fn test_basic() {
 fn test_multiply() {
     let t = ScaledTest::set_up();
     for divide in DIVIDE_VALUES {
-        let wrapped = SimpleMatrix::new(t.A.view());
+        let wrapped = t.A.view();
         {
             let scaled = ScaledMatrix::new(&wrapped, &t.B1, true, divide);
             let mut realizer = scaled.new_realize_workspace();
@@ -120,7 +120,7 @@ fn test_multiply() {
 fn test_adjoint_multiply() {
     let t = ScaledTest::set_up();
     for divide in DIVIDE_VALUES {
-        let wrapped = SimpleMatrix::new(t.A.view());
+        let wrapped = t.A.view();
         {
             let scaled = ScaledMatrix::new(&wrapped, &t.B1, true, divide);
             let mut realizer = scaled.new_realize_workspace();

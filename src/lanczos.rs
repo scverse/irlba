@@ -2,7 +2,7 @@
 
 #![allow(non_snake_case)]
 
-use crate::matrix::interface::{AdjointWorkspace, Matrix, Workspace};
+use crate::matrix::interface::{AdjointWorkspace, Workspace};
 use crate::utils::fill_with_random_normals;
 use ndarray::{Array1, Array2};
 use rand_mt::Mt64;
@@ -21,21 +21,21 @@ pub fn orthogonalize_vector(mat: &Array2<f64>, vec: &mut Array1<f64>, ncols: usi
 }
 
 // Vectors and workspaces that are reused across calls to `run_lanczos_bidiagonalization()`
-pub struct LanczosWorkspace<'a> {
+pub struct LanczosWorkspace<Work, AdjointWork> {
     pub F: Array1<f64>,
     pub W_next: Array1<f64>,
 
-    pub work: Box<dyn Workspace + 'a>,
-    pub awork: Box<dyn AdjointWorkspace + 'a>,
+    pub work: Work,
+    pub awork: AdjointWork,
 }
 
-impl<'a> LanczosWorkspace<'a> {
-    pub fn new(mat: &'a dyn Matrix) -> Self {
+impl<Work: Workspace, AdjointWork: AdjointWorkspace> LanczosWorkspace<Work, AdjointWork> {
+    pub fn new(rows: usize, cols: usize, work: Work, awork: AdjointWork) -> Self {
         Self {
-            F: Array1::zeros(mat.cols()),
-            W_next: Array1::zeros(mat.rows()),
-            work: mat.new_known_workspace(),
-            awork: mat.new_known_adjoint_workspace(),
+            F: Array1::zeros(cols),
+            W_next: Array1::zeros(rows),
+            work,
+            awork,
         }
     }
 }
@@ -57,8 +57,8 @@ fn norm(vec: &Array1<f64>) -> f64 {
 // B is a square matrix with number of rows and columns equal to the size of the working subspace.
 // On output, B is filled with upper diagonal entries, starting from the `start`-th row/column.
 
-pub fn run_lanczos_bidiagonalization(
-    inter: &mut LanczosWorkspace<'_>,
+pub fn run_lanczos_bidiagonalization<Work: Workspace, AdjointWork: AdjointWorkspace>(
+    inter: &mut LanczosWorkspace<Work, AdjointWork>,
     W: &mut Array2<f64>,
     V: &mut Array2<f64>,
     B: &mut Array2<f64>,

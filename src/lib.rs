@@ -16,5 +16,7 @@ pub mod matrix;
 
 pub mod compute;
 
+pub mod pca;
+
 #[cfg(feature = "pyo3")]
 mod python;

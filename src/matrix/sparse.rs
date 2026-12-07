@@ -406,30 +406,15 @@ impl Matrix for ParallelSparseMatrix<'_> {
         self.my_core.cols()
     }
 
-    fn new_workspace(&self) -> Box<dyn Workspace + '_> {
-        self.new_known_workspace()
+    fn new_workspace(&self) -> impl Workspace {
+        ParallelSparseWorkspace::new(&self.my_core)
     }
 
-    fn new_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        self.new_known_adjoint_workspace()
+    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+        ParallelSparseAdjointWorkspace::new(&self.my_core)
     }
 
-    fn new_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        self.new_known_realize_workspace()
-    }
-
-    // Overrides `Matrix::new_workspace()`
-    fn new_known_workspace(&self) -> Box<dyn Workspace + '_> {
-        Box::new(ParallelSparseWorkspace::new(&self.my_core))
-    }
-
-    // Overrides `Matrix::new_adjoint_workspace()`
-    fn new_known_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        Box::new(ParallelSparseAdjointWorkspace::new(&self.my_core))
-    }
-
-    // Overrides `Matrix::new_realize_workspace()`
-    fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        Box::new(ParallelSparseRealizeWorkspace::new(&self.my_core))
+    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+        ParallelSparseRealizeWorkspace::new(&self.my_core)
     }
 }

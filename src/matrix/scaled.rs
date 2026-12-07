@@ -4,8 +4,8 @@ use ndarray::{Array1, Array2, ArrayView2, Axis};
 
 use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 
-struct ScaledWorkspace<'a> {
-    my_work: Box<dyn Workspace + 'a>,
+struct ScaledWorkspace<'a, W> {
+    my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
     my_divide: bool,
@@ -13,10 +13,10 @@ struct ScaledWorkspace<'a> {
     my_buffer: Array1<f64>,
 }
 
-impl<'a> ScaledWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
+impl<'a, W: Workspace> ScaledWorkspace<'a, W> {
+    fn new(work: W, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
         Self {
-            my_work: matrix.new_known_workspace(),
+            my_work: work,
             my_scale: scale,
             my_column: column,
             my_divide: divide,
@@ -25,7 +25,7 @@ impl<'a> ScaledWorkspace<'a> {
     }
 }
 
-impl Workspace for ScaledWorkspace<'_> {
+impl<W: Workspace> Workspace for ScaledWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         if self.my_column {
             if self.my_divide {
@@ -45,18 +45,18 @@ impl Workspace for ScaledWorkspace<'_> {
     }
 }
 
-struct ScaledAdjointWorkspace<'a> {
-    my_work: Box<dyn AdjointWorkspace + 'a>,
+struct ScaledAdjointWorkspace<'a, W> {
+    my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
     my_divide: bool,
     my_buffer: Array1<f64>,
 }
 
-impl<'a> ScaledAdjointWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
+impl<'a, W: AdjointWorkspace> ScaledAdjointWorkspace<'a, W> {
+    fn new(work: W, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
         Self {
-            my_work: matrix.new_known_adjoint_workspace(),
+            my_work: work,
             my_scale: scale,
             my_column: column,
             my_divide: divide,
@@ -65,7 +65,7 @@ impl<'a> ScaledAdjointWorkspace<'a> {
     }
 }
 
-impl AdjointWorkspace for ScaledAdjointWorkspace<'_> {
+impl<W: AdjointWorkspace> AdjointWorkspace for ScaledAdjointWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         if self.my_column {
             self.my_work.multiply(right, out);
@@ -85,17 +85,17 @@ impl AdjointWorkspace for ScaledAdjointWorkspace<'_> {
     }
 }
 
-struct ScaledRealizeWorkspace<'a> {
-    my_work: Box<dyn RealizeWorkspace + 'a>,
+struct ScaledRealizeWorkspace<'a, W> {
+    my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
     my_divide: bool,
 }
 
-impl<'a> ScaledRealizeWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
+impl<'a, W: RealizeWorkspace> ScaledRealizeWorkspace<'a, W> {
+    fn new(work: W, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
         Self {
-            my_work: matrix.new_known_realize_workspace(),
+            my_work: work,
             my_scale: scale,
             my_column: column,
             my_divide: divide,
@@ -103,7 +103,7 @@ impl<'a> ScaledRealizeWorkspace<'a> {
     }
 }
 
-impl RealizeWorkspace for ScaledRealizeWorkspace<'_> {
+impl<W: RealizeWorkspace> RealizeWorkspace for ScaledRealizeWorkspace<'_, W> {
     fn realize<'a>(&'a mut self, buffer: &'a mut Array2<f64>) -> ArrayView2<'a, f64> {
         self.my_work.realize_copy(buffer);
 
@@ -131,14 +131,14 @@ impl RealizeWorkspace for ScaledRealizeWorkspace<'_> {
 // For example, we can use this to divide each column by the standard deviation to achieve
 // unit variance in principal components analyses. Naively doing such an operation would
 // involve a copy of the matrix, which we avoid by deferring the scaling into the subspace defined by `rhs`.
-pub struct ScaledMatrix<'a> {
-    my_matrix: &'a dyn Matrix,
+pub struct ScaledMatrix<'a, M> {
+    my_matrix: &'a M,
     my_scale: &'a Array1<f64>,
     my_column: bool,
     my_divide: bool,
 }
 
-impl<'a> ScaledMatrix<'a> {
+impl<'a, M: Matrix> ScaledMatrix<'a, M> {
     // * `matrix` - Reference to a matrix to be column-scaled (if `column = true`) or row-scaled (otherwise).
     //   This can be any type that implements [`Matrix`].
     // * `scale` - Reference to a vector of length equal to the number of columns (if `column = true`) or rows (otherwise) of `matrix`,
@@ -147,7 +147,7 @@ impl<'a> ScaledMatrix<'a> {
     //   If `false`, each row of `matrix` is scaled instead.
     // * `divide` - Whether to divide by the supplied scaling factors.
     //   If `false`, multiplication is performed instead.
-    pub fn new(matrix: &'a dyn Matrix, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
+    pub fn new(matrix: &'a M, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
         Self {
             my_matrix: matrix,
             my_scale: scale,
@@ -157,7 +157,7 @@ impl<'a> ScaledMatrix<'a> {
     }
 }
 
-impl Matrix for ScaledMatrix<'_> {
+impl<M: Matrix> Matrix for ScaledMatrix<'_, M> {
     fn rows(&self) -> usize {
         self.my_matrix.rows()
     }
@@ -166,45 +166,30 @@ impl Matrix for ScaledMatrix<'_> {
         self.my_matrix.cols()
     }
 
-    fn new_workspace(&self) -> Box<dyn Workspace + '_> {
-        self.new_known_workspace()
-    }
-
-    fn new_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        self.new_known_adjoint_workspace()
-    }
-
-    fn new_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        self.new_known_realize_workspace()
-    }
-
-    // Overrides `Matrix::new_workspace()`.
-    fn new_known_workspace(&self) -> Box<dyn Workspace + '_> {
-        Box::new(ScaledWorkspace::new(
-            self.my_matrix,
+    fn new_workspace(&self) -> impl Workspace {
+        ScaledWorkspace::new(
+            self.my_matrix.new_workspace(),
             self.my_scale,
             self.my_column,
             self.my_divide,
-        ))
+        )
     }
 
-    // Overrides `Matrix::new_adjoint_workspace()`
-    fn new_known_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        Box::new(ScaledAdjointWorkspace::new(
-            self.my_matrix,
+    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+        ScaledAdjointWorkspace::new(
+            self.my_matrix.new_adjoint_workspace(),
             self.my_scale,
             self.my_column,
             self.my_divide,
-        ))
+        )
     }
 
-    // Overrides `Matrix::new_realize_workspace()`
-    fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        Box::new(ScaledRealizeWorkspace::new(
-            self.my_matrix,
+    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+        ScaledRealizeWorkspace::new(
+            self.my_matrix.new_realize_workspace(),
             self.my_scale,
             self.my_column,
             self.my_divide,
-        ))
+        )
     }
 }

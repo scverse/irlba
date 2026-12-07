@@ -8,8 +8,7 @@ use ndarray::{Array1, Array2, ArrayView2, s};
 use rand_mt::Mt64;
 
 use crate::lanczos::{LanczosWorkspace, run_lanczos_bidiagonalization};
-use crate::matrix::interface::Matrix;
-use crate::matrix::simple::SimpleMatrix;
+use crate::matrix::interface::{Matrix, RealizeWorkspace};
 use crate::options::{Options, choose_invariant_tolerance, choose_singular_value_tolerance};
 use crate::utils::fill_with_random_normals;
 
@@ -46,14 +45,14 @@ fn compute_svd(a: ArrayView2<f64>) -> Result<SVDParts, String> {
 
 // porting of the compute
 
-pub fn exact(
-    matrix: &dyn Matrix,
+pub fn exact<M: Matrix>(
+    matrix: &M,
     requested_number: usize,
     outU: &mut Array2<f64>,
     outV: &mut Array2<f64>,
     outD: &mut Array1<f64>,
 ) -> Result<(), String> {
-    let mut realizer = matrix.new_known_realize_workspace();
+    let mut realizer = matrix.new_realize_workspace();
     let mut buffer = Array2::<f64>::zeros((0, 0));
     let realized = realizer.realize(&mut buffer);
 
@@ -130,8 +129,8 @@ pub struct Metrics {
     pub converged: bool,
 }
 
-pub fn compute_metrics(
-    matrix: &dyn Matrix,
+pub fn compute_metrics<M: Matrix>(
+    matrix: &M,
     number: usize,
     outU: &mut Array2<f64>,
     outV: &mut Array2<f64>,
@@ -202,7 +201,12 @@ pub fn compute_metrics(
     let mut k: usize = 0;
 
     // No need for QR preconditioning when we're dealing with a square matrix.
-    let mut lpwork = LanczosWorkspace::new(matrix);
+    let mut lpwork = LanczosWorkspace::new(
+        matrix.rows(),
+        matrix.cols(),
+        matrix.new_workspace(),
+        matrix.new_adjoint_workspace(),
+    );
 
     let mut W = Array2::<f64>::zeros((matrix.rows(), work));
     let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work));
@@ -326,19 +330,6 @@ pub fn compute_metrics(
     })
 }
 
-// Version of `compute()` that accepts an dense matrix directly.
-pub fn compute_metrics_dense(
-    matrix: ArrayView2<f64>,
-    number: usize,
-    outU: &mut Array2<f64>,
-    outV: &mut Array2<f64>,
-    outD: &mut Array1<f64>,
-    options: &Options,
-) -> Result<Metrics, String> {
-    let wrapped = SimpleMatrix::new(matrix);
-    compute_metrics(&wrapped, number, outU, outV, outD, options)
-}
-
 #[derive(Debug, Clone, Default)]
 pub struct Results {
     // Matrix of left singular vectors corresponding to the largest singular values.
@@ -360,27 +351,9 @@ pub struct Results {
 }
 
 // Version of `compute_metrics()` that creates the output matrices itself.
-pub fn compute(matrix: &dyn Matrix, number: usize, options: &Options) -> Result<Results, String> {
+pub fn compute<M: Matrix>(matrix: &M, number: usize, options: &Options) -> Result<Results, String> {
     let mut output = Results::default();
     output.metrics = compute_metrics(
-        matrix,
-        number,
-        &mut output.U,
-        &mut output.V,
-        &mut output.D,
-        options,
-    )?;
-    Ok(output)
-}
-
-// Version of `compute()` that accepts a dense ndarray matrix directly.
-pub fn compute_dense(
-    matrix: ArrayView2<f64>,
-    number: usize,
-    options: &Options,
-) -> Result<Results, String> {
-    let mut output = Results::default();
-    output.metrics = compute_metrics_dense(
         matrix,
         number,
         &mut output.U,

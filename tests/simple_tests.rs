@@ -6,8 +6,7 @@ mod compare;
 mod normal_sampler;
 
 use compare::{DEFAULT_TOTAL, expect_equal_matrix, expect_equal_vectors};
-use irlba::matrix::interface::Matrix;
-use irlba::matrix::simple::SimpleMatrix;
+use irlba::matrix::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 use ndarray::{Array1, Array2};
 use normal_sampler::{create_random_matrix, create_random_vector};
 
@@ -27,7 +26,7 @@ impl SimpleTest {
 #[test]
 fn test_basic() {
     let t = SimpleTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
     assert_eq!(wrapped.rows(), t.A.nrows());
     assert_eq!(wrapped.cols(), t.A.ncols());
 
@@ -43,7 +42,7 @@ fn test_basic() {
 #[test]
 fn test_multiply() {
     let t = SimpleTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
 
     let C = create_random_vector(19, 5555);
     let expected = t.A.dot(&C);
@@ -57,7 +56,7 @@ fn test_multiply() {
 #[test]
 fn test_adjoint_multiply() {
     let t = SimpleTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
 
     let C = create_random_vector(30, 6666);
     let expected = t.A.t().dot(&C);

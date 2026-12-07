@@ -7,8 +7,7 @@ mod normal_sampler;
 
 use compare::{DEFAULT_TOTAL, expect_equal_matrix, expect_equal_vectors};
 use irlba::matrix::centered::CenteredMatrix;
-use irlba::matrix::interface::Matrix;
-use irlba::matrix::simple::SimpleMatrix;
+use irlba::matrix::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 use ndarray::{Array1, Array2};
 use normal_sampler::{create_random_matrix, create_random_vector};
 
@@ -31,7 +30,7 @@ impl CenteredTest {
 #[test]
 fn test_basic() {
     let t = CenteredTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
     let centered = CenteredMatrix::new(&wrapped, &t.B);
     assert_eq!(centered.rows(), t.A.nrows());
     assert_eq!(centered.cols(), t.A.ncols());
@@ -52,7 +51,7 @@ fn test_basic() {
 #[test]
 fn test_multiply() {
     let t = CenteredTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
     let centered = CenteredMatrix::new(&wrapped, &t.B);
     let mut realizer = centered.new_realize_workspace();
     let mut realized = Array2::<f64>::zeros((0, 0));
@@ -74,7 +73,7 @@ fn test_multiply() {
 #[test]
 fn test_adjoint_multiply() {
     let t = CenteredTest::set_up();
-    let wrapped = SimpleMatrix::new(t.A.view());
+    let wrapped = t.A.view();
     let centered = CenteredMatrix::new(&wrapped, &t.B);
     let mut realizer = centered.new_realize_workspace();
     let mut realized = Array2::<f64>::zeros((0, 0));

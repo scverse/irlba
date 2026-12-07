@@ -4,21 +4,21 @@ use ndarray::{Array1, Array2, ArrayView2};
 
 use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
 
-struct CenteredWorkspace<'a> {
-    my_work: Box<dyn Workspace + 'a>,
+struct CenteredWorkspace<'a, W> {
+    my_work: W,
     my_center: &'a Array1<f64>,
 }
 
-impl<'a> CenteredWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, center: &'a Array1<f64>) -> Self {
+impl<'a, W: Workspace> CenteredWorkspace<'a, W> {
+    fn new(work: W, center: &'a Array1<f64>) -> Self {
         Self {
-            my_work: matrix.new_known_workspace(),
+            my_work: work,
             my_center: center,
         }
     }
 }
 
-impl Workspace for CenteredWorkspace<'_> {
+impl<W: Workspace> Workspace for CenteredWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         self.my_work.multiply(right, out);
         let beta = right.dot(self.my_center);
@@ -28,21 +28,21 @@ impl Workspace for CenteredWorkspace<'_> {
     }
 }
 
-struct CenteredAdjointWorkspace<'a> {
-    my_work: Box<dyn AdjointWorkspace + 'a>,
+struct CenteredAdjointWorkspace<'a, W> {
+    my_work: W,
     my_center: &'a Array1<f64>,
 }
 
-impl<'a> CenteredAdjointWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, center: &'a Array1<f64>) -> Self {
+impl<'a, W: AdjointWorkspace> CenteredAdjointWorkspace<'a, W> {
+    fn new(work: W, center: &'a Array1<f64>) -> Self {
         Self {
-            my_work: matrix.new_known_adjoint_workspace(),
+            my_work: work,
             my_center: center,
         }
     }
 }
 
-impl AdjointWorkspace for CenteredAdjointWorkspace<'_> {
+impl<W: AdjointWorkspace> AdjointWorkspace for CenteredAdjointWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         self.my_work.multiply(right, out);
         let beta = right.sum();
@@ -50,21 +50,21 @@ impl AdjointWorkspace for CenteredAdjointWorkspace<'_> {
     }
 }
 
-struct CenteredRealizeWorkspace<'a> {
-    my_work: Box<dyn RealizeWorkspace + 'a>,
+struct CenteredRealizeWorkspace<'a, W> {
+    my_work: W,
     my_center: &'a Array1<f64>,
 }
 
-impl<'a> CenteredRealizeWorkspace<'a> {
-    fn new(matrix: &'a dyn Matrix, center: &'a Array1<f64>) -> Self {
+impl<'a, W: RealizeWorkspace> CenteredRealizeWorkspace<'a, W> {
+    fn new(work: W, center: &'a Array1<f64>) -> Self {
         Self {
-            my_work: matrix.new_known_realize_workspace(),
+            my_work: work,
             my_center: center,
         }
     }
 }
 
-impl RealizeWorkspace for CenteredRealizeWorkspace<'_> {
+impl<W: RealizeWorkspace> RealizeWorkspace for CenteredRealizeWorkspace<'_, W> {
     fn realize<'a>(&'a mut self, buffer: &'a mut Array2<f64>) -> ArrayView2<'a, f64> {
         self.my_work.realize_copy(buffer);
         *buffer -= self.my_center;
@@ -77,13 +77,13 @@ impl RealizeWorkspace for CenteredRealizeWorkspace<'_> {
 // i.e., subtracting the mean of each column from the values of that column.
 // Naively doing such an operation would involve loss of sparsity, which we
 // avoid by deferring the subtraction into the subspace defined by `right`.
-pub struct CenteredMatrix<'a> {
-    my_matrix: &'a dyn Matrix,
+pub struct CenteredMatrix<'a, M> {
+    my_matrix: &'a M,
     my_center: &'a Array1<f64>,
 }
 
-impl<'a> CenteredMatrix<'a> {
-    pub fn new(matrix: &'a dyn Matrix, center: &'a Array1<f64>) -> Self {
+impl<'a, M: Matrix> CenteredMatrix<'a, M> {
+    pub fn new(matrix: &'a M, center: &'a Array1<f64>) -> Self {
         Self {
             my_matrix: matrix,
             my_center: center,
@@ -91,7 +91,7 @@ impl<'a> CenteredMatrix<'a> {
     }
 }
 
-impl Matrix for CenteredMatrix<'_> {
+impl<M: Matrix> Matrix for CenteredMatrix<'_, M> {
     fn rows(&self) -> usize {
         self.my_matrix.rows()
     }
@@ -100,36 +100,15 @@ impl Matrix for CenteredMatrix<'_> {
         self.my_matrix.cols()
     }
 
-    fn new_workspace(&self) -> Box<dyn Workspace + '_> {
-        self.new_known_workspace()
+    fn new_workspace(&self) -> impl Workspace {
+        CenteredWorkspace::new(self.my_matrix.new_workspace(), self.my_center)
     }
 
-    fn new_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        self.new_known_adjoint_workspace()
+    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+        CenteredAdjointWorkspace::new(self.my_matrix.new_adjoint_workspace(), self.my_center)
     }
 
-    fn new_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        self.new_known_realize_workspace()
-    }
-
-    // Overrides `Matrix::new_workspace()`
-    fn new_known_workspace(&self) -> Box<dyn Workspace + '_> {
-        Box::new(CenteredWorkspace::new(self.my_matrix, self.my_center))
-    }
-
-    // Overrides `Matrix::new_adjoint_workspace()`
-    fn new_known_adjoint_workspace(&self) -> Box<dyn AdjointWorkspace + '_> {
-        Box::new(CenteredAdjointWorkspace::new(
-            self.my_matrix,
-            self.my_center,
-        ))
-    }
-
-    // Overrides `Matrix::new_realize_workspace()`
-    fn new_known_realize_workspace(&self) -> Box<dyn RealizeWorkspace + '_> {
-        Box::new(CenteredRealizeWorkspace::new(
-            self.my_matrix,
-            self.my_center,
-        ))
+    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+        CenteredRealizeWorkspace::new(self.my_matrix.new_realize_workspace(), self.my_center)
     }
 }
