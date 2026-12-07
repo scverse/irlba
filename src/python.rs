@@ -41,11 +41,7 @@ use convert::{Input, output, with_matrix};
 #[pyo3(signature = (mat, n, out_u=None, out_d=None, out_v=None))]
 fn svds<'py>(
     py: Python<'py>,
-    #[cfg_attr(feature = "stub-gen", gen_stub(override_type(
-        type_repr = "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS",
-        imports = ("numpy", "numpy.typing", "scipy.sparse", "sparse")
-    )))]
-    mat: &Bound<'py, PyAny>,
+    mat: Input<'py>,
     n: usize,
     out_u: Option<PyReadwriteArray2<'py, f64>>,
     out_d: Option<PyReadwriteArray1<'py, f64>>,
@@ -57,8 +53,7 @@ fn svds<'py>(
     bool,
     usize,
 )> {
-    let input = Input::new(mat)?;
-    let res = with_matrix!(input, |m| compute(m, n, &Options::default())
+    let res = with_matrix!(mat, |m| compute(m, n, &Options::default())
         .map_err(PyValueError::new_err))?;
     Ok((
         output(py, res.U, out_u, "out_u")?,
@@ -101,11 +96,7 @@ fn svds<'py>(
 #[pyo3(signature = (mat, n, *, center=true, scale=false))]
 fn pca<'py>(
     py: Python<'py>,
-    #[cfg_attr(feature = "stub-gen", gen_stub(override_type(
-        type_repr = "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS",
-        imports = ("numpy", "numpy.typing", "scipy.sparse", "sparse")
-    )))]
-    mat: &Bound<'py, PyAny>,
+    mat: Input<'py>,
     n: usize,
     center: bool,
     scale: bool,
@@ -116,8 +107,7 @@ fn pca<'py>(
     bool,
     usize,
 )> {
-    let input = Input::new(mat)?;
-    let res = with_matrix!(input, |m| crate::pca::pca(
+    let res = with_matrix!(mat, |m| crate::pca::pca(
         m,
         center,
         scale,

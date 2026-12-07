@@ -19,7 +19,7 @@ pub(super) enum Input<'py> {
 
 impl<'py> Input<'py> {
     /// Accept a 2D float64 array, a scipy.sparse matrix/array, or a 2D pydata sparse array.
-    pub(super) fn new(mat: &Bound<'py, PyAny>) -> PyResult<Self> {
+    fn new(mat: &Bound<'py, PyAny>) -> PyResult<Self> {
         let dense_err = match mat.extract::<PyReadonlyArray2<f64>>() {
             Ok(arr) => return Ok(Self::Dense(arr)),
             Err(e) => e,
@@ -63,6 +63,27 @@ impl<'py> Input<'py> {
             indptr: buf("indptr", "uintp")?.extract()?,
             column_major,
         })
+    }
+}
+
+impl<'a, 'py> FromPyObject<'a, 'py> for Input<'py> {
+    type Error = PyErr;
+
+    fn extract(obj: Borrowed<'a, 'py, PyAny>) -> PyResult<Self> {
+        Self::new(&obj)
+    }
+}
+
+/// The Python type of what [`Input::new`] accepts.
+#[cfg(feature = "stub-gen")]
+impl pyo3_stub_gen::PyStubType for Input<'_> {
+    fn type_output() -> pyo3_stub_gen::TypeInfo {
+        pyo3_stub_gen::TypeInfo {
+            name: "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS".into(),
+            source_module: None,
+            import: ["numpy", "numpy.typing", "scipy.sparse", "sparse"].map(Into::into).into(),
+            type_refs: Default::default(),
+        }
     }
 }
 
