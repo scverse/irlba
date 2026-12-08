@@ -24,13 +24,13 @@ venv *args:
 test: test-rs test-py
 # venv: pyo3-ffi's build script needs the interpreter $VIRTUAL_ENV points to
 test-rs: venv
-    cargo hack --feature-powerset --skip=extension-module test --locked
+    cargo hack --feature-powerset test --locked
 test-py: venv
     uv run --no-sync pytest -v
 
 # Build documentation
 doc:
-    RUSTDOCFLAGS="-Dwarnings -Z unstable-options --enable-index-page" cargo +nightly doc --all-features
+    RUSTDOCFLAGS="-Dwarnings" cargo doc --all-features
 
 # Format code
 fmt *args:

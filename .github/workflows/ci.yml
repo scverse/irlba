@@ -129,7 +129,7 @@ jobs:
       - uses: taiki-e/install-action@v2.90.16
         with:
           tool: cargo-hack
-      - run: cargo hack --feature-powerset --skip=extension-module test --locked
+      - run: cargo hack --feature-powerset test --locked
 
   test-py:
     needs: [linux]
