@@ -2,7 +2,10 @@
 
 #![allow(non_snake_case)]
 
-use faer::Mat;
+use faer::dyn_stack::{MemBuffer, MemStack};
+use faer::linalg::svd::{ComputeSvdVectors, svd, svd_scratch};
+use faer::{ColMut, prelude::default};
+use faer_ext::IntoFaer;
 use ndarray::linalg::general_mat_mul;
 use ndarray::{Array1, Array2, ArrayView2, ShapeBuilder, s};
 use rand_core::RngCore;
@@ -12,33 +15,31 @@ use crate::matrix::interface::{Matrix, RealizeWorkspace};
 use crate::options::{Options, choose_invariant_tolerance, choose_singular_value_tolerance};
 use crate::utils::fill_with_random_normals;
 
-// The SVD of a dense matrix,
-// This is a helper function that copies the matrix into faer's Mat
-// runs faer's SVD, and copies U, D, V back into ndarray arrays
-
 // type alias: U, D, V
 type SVDParts = (Array2<f64>, Array1<f64>, Array2<f64>);
 
-// internal function so no pub
+/// Thin SVD of a dense matrix: faer reads `a` in place and writes U, D, V straight into ndarray buffers.
 fn compute_svd(a: ArrayView2<f64>) -> Result<SVDParts, String> {
-    // getting dimensions
     let (nr, nc) = a.dim();
-    // making an nr x nc faer matrix
-    // from_fn( rows, cols, fnmut(rows,col))
-    let a_faer = Mat::<f64>::from_fn(nr, nc, |i, j| a[[i, j]]);
-    // catching possible faer's errors
-    let svd = a_faer
-        .thin_svd()
-        .map_err(|e| format!("SVD failed: {e:?}"))?;
+    let size = nr.min(nc);
+    // column-major, which faer's SVD prefers
+    let mut U = Array2::<f64>::zeros((nr, size).f());
+    let mut V = Array2::<f64>::zeros((nc, size).f());
+    let mut D = Array1::<f64>::zeros(size);
 
-    let u = svd.U();
-    let s = svd.S().column_vector();
-    let v = svd.V();
-
-    // conversion to ndarray
-    let U = Array2::from_shape_fn((u.nrows(), u.ncols()), |(i, j)| u[(i, j)]);
-    let D = Array1::from_shape_fn(s.nrows(), |i| s[i]);
-    let V = Array2::from_shape_fn((v.nrows(), v.ncols()), |(i, j)| v[(i, j)]);
+    let par = faer::get_global_parallelism();
+    let thin = ComputeSvdVectors::Thin;
+    let mut buf = MemBuffer::new(svd_scratch::<f64>(nr, nc, thin, thin, par, default()));
+    svd(
+        a.into_faer(),
+        ColMut::from_slice_mut(D.as_slice_mut().unwrap()).as_diagonal_mut(),
+        Some(U.view_mut().into_faer()),
+        Some(V.view_mut().into_faer()),
+        par,
+        MemStack::new(&mut buf),
+        default(),
+    )
+    .map_err(|e| format!("SVD failed: {e:?}"))?;
 
     Ok((U, D, V))
 }
@@ -56,11 +57,12 @@ pub fn exact<M: Matrix>(
     let mut buffer = Array2::<f64>::zeros((0, 0));
     let realized = realizer.realize(&mut buffer);
 
-    let (U, D, V) = compute_svd(realized)?;
+    (*outU, *outD, *outV) = compute_svd(realized)?;
 
-    *outD = D.slice(s![..requested_number]).to_owned();
-    *outU = U.slice(s![.., ..requested_number]).to_owned();
-    *outV = V.slice(s![.., ..requested_number]).to_owned();
+    // keep the leading `requested_number` components (narrows the arrays without reallocating)
+    outD.slice_collapse(s![..requested_number]);
+    outU.slice_collapse(s![.., ..requested_number]);
+    outV.slice_collapse(s![.., ..requested_number]);
     Ok(())
 }
 
