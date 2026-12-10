@@ -1,0 +1,28 @@
+name: CodSpeed
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write  # OIDC auth for CodSpeed
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmarks:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: astral-sh/setup-uv@v10.4.2
+      - run: uv venv && uvx maturin develop --uv --release -G test
+      - uses: CodSpeedHQ/action@v5.8.1
+        with:
+          mode: simulation
+          # baselines only locally: under valgrind they cost most of the time and never change
+          run: uv run --no-sync pytest tests/test_bench.py --codspeed -k "not numpy and not scipy"

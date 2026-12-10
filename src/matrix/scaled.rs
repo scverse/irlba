@@ -2,9 +2,9 @@
 
 use ndarray::{Array1, Array2, ArrayView2, Axis};
 
-use super::interface::{AdjointWorkspace, Matrix, RealizeWorkspace, Workspace};
+use super::interface::{Matrix, RealizeWorkspace, Workspace};
 
-struct ScaledWorkspace<'a, W> {
+pub struct ScaledWorkspace<'a, W: Workspace> {
     my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
@@ -45,7 +45,7 @@ impl<W: Workspace> Workspace for ScaledWorkspace<'_, W> {
     }
 }
 
-struct ScaledAdjointWorkspace<'a, W> {
+pub struct ScaledAdjointWorkspace<'a, W: Workspace> {
     my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
@@ -53,7 +53,7 @@ struct ScaledAdjointWorkspace<'a, W> {
     my_buffer: Array1<f64>,
 }
 
-impl<'a, W: AdjointWorkspace> ScaledAdjointWorkspace<'a, W> {
+impl<'a, W: Workspace> ScaledAdjointWorkspace<'a, W> {
     fn new(work: W, scale: &'a Array1<f64>, column: bool, divide: bool) -> Self {
         Self {
             my_work: work,
@@ -65,7 +65,7 @@ impl<'a, W: AdjointWorkspace> ScaledAdjointWorkspace<'a, W> {
     }
 }
 
-impl<W: AdjointWorkspace> AdjointWorkspace for ScaledAdjointWorkspace<'_, W> {
+impl<W: Workspace> Workspace for ScaledAdjointWorkspace<'_, W> {
     fn multiply(&mut self, right: &Array1<f64>, out: &mut Array1<f64>) {
         if self.my_column {
             self.my_work.multiply(right, out);
@@ -85,7 +85,7 @@ impl<W: AdjointWorkspace> AdjointWorkspace for ScaledAdjointWorkspace<'_, W> {
     }
 }
 
-struct ScaledRealizeWorkspace<'a, W> {
+pub struct ScaledRealizeWorkspace<'a, W: RealizeWorkspace> {
     my_work: W,
     my_scale: &'a Array1<f64>,
     my_column: bool,
@@ -158,6 +158,19 @@ impl<'a, M: Matrix> ScaledMatrix<'a, M> {
 }
 
 impl<M: Matrix> Matrix for ScaledMatrix<'_, M> {
+    type Work<'a>
+        = ScaledWorkspace<'a, M::Work<'a>>
+    where
+        Self: 'a;
+    type AdjointWork<'a>
+        = ScaledAdjointWorkspace<'a, M::AdjointWork<'a>>
+    where
+        Self: 'a;
+    type RealizeWork<'a>
+        = ScaledRealizeWorkspace<'a, M::RealizeWork<'a>>
+    where
+        Self: 'a;
+
     fn rows(&self) -> usize {
         self.my_matrix.rows()
     }
@@ -166,7 +179,7 @@ impl<M: Matrix> Matrix for ScaledMatrix<'_, M> {
         self.my_matrix.cols()
     }
 
-    fn new_workspace(&self) -> impl Workspace {
+    fn new_workspace(&self) -> Self::Work<'_> {
         ScaledWorkspace::new(
             self.my_matrix.new_workspace(),
             self.my_scale,
@@ -175,7 +188,7 @@ impl<M: Matrix> Matrix for ScaledMatrix<'_, M> {
         )
     }
 
-    fn new_adjoint_workspace(&self) -> impl AdjointWorkspace {
+    fn new_adjoint_workspace(&self) -> Self::AdjointWork<'_> {
         ScaledAdjointWorkspace::new(
             self.my_matrix.new_adjoint_workspace(),
             self.my_scale,
@@ -184,7 +197,7 @@ impl<M: Matrix> Matrix for ScaledMatrix<'_, M> {
         )
     }
 
-    fn new_realize_workspace(&self) -> impl RealizeWorkspace {
+    fn new_realize_workspace(&self) -> Self::RealizeWork<'_> {
         ScaledRealizeWorkspace::new(
             self.my_matrix.new_realize_workspace(),
             self.my_scale,

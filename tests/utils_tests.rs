@@ -2,7 +2,7 @@
 
 mod normal_sampler;
 
-use irlba::utils::{fill_column_with_random_normals, fill_with_random_normals};
+use irlba::utils::fill_with_random_normals;
 use ndarray::{Array1, Array2};
 use normal_sampler::NormalSampler;
 use rand_mt::Mt64;
@@ -25,10 +25,10 @@ fn test_normal_sampler() {
 #[test]
 fn test_fill_normals() {
     let mut test = Array1::<f64>::zeros(10);
-    let mut eng = Mt64::new(1000);
+    let mut rng = Mt64::new(1000);
 
     // Filled with non-zeros.
-    fill_with_random_normals(&mut test, &mut eng);
+    fill_with_random_normals(&mut test, &mut rng);
     for &v in test.iter() {
         assert_ne!(v, 0.0);
     }
@@ -41,7 +41,7 @@ fn test_fill_normals() {
     // Works for odd sizes.
     let mut test2 = Array1::<f64>::zeros(11);
 
-    fill_with_random_normals(&mut test2, &mut eng);
+    fill_with_random_normals(&mut test2, &mut rng);
     for &v in test2.iter() {
         assert_ne!(v, 0.0);
     }
@@ -54,7 +54,7 @@ fn test_fill_normals() {
     // Works for matrices.
     let mut test3 = Array2::<f64>::zeros((13, 2));
 
-    fill_column_with_random_normals(&mut test3, 0, &mut eng);
+    fill_with_random_normals(&mut test3.column_mut(0), &mut rng);
     let first = test3.column(0);
     for &v in first.iter() {
         assert_ne!(v, 0.0);

@@ -2,10 +2,10 @@
 
 #![allow(non_snake_case)]
 
-use crate::matrix::interface::{AdjointWorkspace, Workspace};
+use crate::matrix::interface::{Matrix, Workspace};
 use crate::utils::fill_with_random_normals;
 use ndarray::{Array1, Array2};
-use rand_mt::Mt64;
+use rand_core::RngCore;
 
 pub fn orthogonalize_vector(mat: &Array2<f64>, vec: &mut Array1<f64>, ncols: usize) {
     // Original package uses classical Gram Schmidt but modified GS is actually faster when we
@@ -21,21 +21,21 @@ pub fn orthogonalize_vector(mat: &Array2<f64>, vec: &mut Array1<f64>, ncols: usi
 }
 
 // Vectors and workspaces that are reused across calls to `run_lanczos_bidiagonalization()`
-pub struct LanczosWorkspace<Work, AdjointWork> {
+pub struct LanczosWorkspace<'a, M: Matrix + 'a> {
     pub F: Array1<f64>,
     pub W_next: Array1<f64>,
 
-    pub work: Work,
-    pub awork: AdjointWork,
+    pub work: M::Work<'a>,
+    pub awork: M::AdjointWork<'a>,
 }
 
-impl<Work: Workspace, AdjointWork: AdjointWorkspace> LanczosWorkspace<Work, AdjointWork> {
-    pub fn new(rows: usize, cols: usize, work: Work, awork: AdjointWork) -> Self {
+impl<'a, M: Matrix> LanczosWorkspace<'a, M> {
+    pub fn new(mat: &'a M) -> Self {
         Self {
-            F: Array1::zeros(cols),
-            W_next: Array1::zeros(rows),
-            work,
-            awork,
+            F: Array1::zeros(mat.cols()),
+            W_next: Array1::zeros(mat.rows()),
+            work: mat.new_workspace(),
+            awork: mat.new_adjoint_workspace(),
         }
     }
 }
@@ -57,12 +57,12 @@ fn norm(vec: &Array1<f64>) -> f64 {
 // B is a square matrix with number of rows and columns equal to the size of the working subspace.
 // On output, B is filled with upper diagonal entries, starting from the `start`-th row/column.
 
-pub fn run_lanczos_bidiagonalization<Work: Workspace, AdjointWork: AdjointWorkspace>(
-    inter: &mut LanczosWorkspace<Work, AdjointWork>,
+pub fn run_lanczos_bidiagonalization<R: RngCore, M: Matrix>(
+    inter: &mut LanczosWorkspace<'_, M>,
     W: &mut Array2<f64>,
     V: &mut Array2<f64>,
     B: &mut Array2<f64>,
-    eng: &mut Mt64,
+    rng: &mut R,
     start: usize,
     eps: f64,
 ) -> Result<i32, String> {
@@ -108,7 +108,7 @@ pub fn run_lanczos_bidiagonalization<Work: Workspace, AdjointWork: AdjointWorksp
 
         let mut R_F = norm(F);
         if R_F < eps {
-            fill_with_random_normals(F, eng);
+            fill_with_random_normals(F, rng);
             orthogonalize_vector(V, F, j + 1);
             R_F = norm(F);
             *F /= R_F;
@@ -131,7 +131,7 @@ pub fn run_lanczos_bidiagonalization<Work: Workspace, AdjointWork: AdjointWorksp
 
         S = norm(W_next);
         if S < eps {
-            fill_with_random_normals(W_next, eng);
+            fill_with_random_normals(W_next, rng);
             orthogonalize_vector(W, W_next, j + 1);
             S = norm(W_next);
             *W_next /= S;

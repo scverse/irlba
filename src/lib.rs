@@ -1,11 +1,8 @@
 //! ## Feature flags
 #![cfg_attr(docsrs, feature(doc_cfg))]
-#![cfg_attr(all(doc, feature = "document-features"), doc = document_features::document_features!())]
+#![cfg_attr(feature = "document-features", doc = document_features::document_features!())]
 
 pub mod utils;
-
-pub mod parallel;
-mod subpar;
 
 pub mod options;
 pub use options::Options;
@@ -19,3 +16,6 @@ pub mod pca;
 
 #[cfg(feature = "pyo3")]
 mod python;
+#[cfg(feature = "stub-gen")]
+#[doc(hidden)]
+pub use python::stub_info;

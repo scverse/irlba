@@ -2,43 +2,44 @@
 
 #![allow(non_snake_case)]
 
-use faer::Mat;
+use faer::dyn_stack::{MemBuffer, MemStack};
+use faer::linalg::svd::{ComputeSvdVectors, svd, svd_scratch};
+use faer::{ColMut, prelude::default};
+use faer_ext::IntoFaer;
 use ndarray::linalg::general_mat_mul;
-use ndarray::{Array1, Array2, ArrayView2, s};
-use rand_mt::Mt64;
+use ndarray::{Array1, Array2, ArrayView2, ShapeBuilder, s};
+use rand_core::RngCore;
 
 use crate::lanczos::{LanczosWorkspace, run_lanczos_bidiagonalization};
 use crate::matrix::interface::{Matrix, RealizeWorkspace};
 use crate::options::{Options, choose_invariant_tolerance, choose_singular_value_tolerance};
 use crate::utils::fill_with_random_normals;
 
-// The SVD of a dense matrix,
-// This is a helper function that copies the matrix into faer's Mat
-// runs faer's SVD, and copies U, D, V back into ndarray arrays
-
 // type alias: U, D, V
 type SVDParts = (Array2<f64>, Array1<f64>, Array2<f64>);
 
-// internal function so no pub
+/// Thin SVD of a dense matrix: faer reads `a` in place and writes U, D, V straight into ndarray buffers.
 fn compute_svd(a: ArrayView2<f64>) -> Result<SVDParts, String> {
-    // getting dimensions
     let (nr, nc) = a.dim();
-    // making an nr x nc faer matrix
-    // from_fn( rows, cols, fnmut(rows,col))
-    let a_faer = Mat::<f64>::from_fn(nr, nc, |i, j| a[[i, j]]);
-    // catching possible faer's errors
-    let svd = a_faer
-        .thin_svd()
-        .map_err(|e| format!("SVD failed: {e:?}"))?;
+    let size = nr.min(nc);
+    // column-major, which faer's SVD prefers
+    let mut U = Array2::<f64>::zeros((nr, size).f());
+    let mut V = Array2::<f64>::zeros((nc, size).f());
+    let mut D = Array1::<f64>::zeros(size);
 
-    let u = svd.U();
-    let s = svd.S().column_vector();
-    let v = svd.V();
-
-    // conversion to ndarray
-    let U = Array2::from_shape_fn((u.nrows(), u.ncols()), |(i, j)| u[(i, j)]);
-    let D = Array1::from_shape_fn(s.nrows(), |i| s[i]);
-    let V = Array2::from_shape_fn((v.nrows(), v.ncols()), |(i, j)| v[(i, j)]);
+    let par = faer::get_global_parallelism();
+    let thin = ComputeSvdVectors::Thin;
+    let mut buf = MemBuffer::new(svd_scratch::<f64>(nr, nc, thin, thin, par, default()));
+    svd(
+        a.into_faer(),
+        ColMut::from_slice_mut(D.as_slice_mut().unwrap()).as_diagonal_mut(),
+        Some(U.view_mut().into_faer()),
+        Some(V.view_mut().into_faer()),
+        par,
+        MemStack::new(&mut buf),
+        default(),
+    )
+    .map_err(|e| format!("SVD failed: {e:?}"))?;
 
     Ok((U, D, V))
 }
@@ -56,11 +57,12 @@ pub fn exact<M: Matrix>(
     let mut buffer = Array2::<f64>::zeros((0, 0));
     let realized = realizer.realize(&mut buffer);
 
-    let (U, D, V) = compute_svd(realized)?;
+    (*outU, *outD, *outV) = compute_svd(realized)?;
 
-    *outD = D.slice(s![..requested_number]).to_owned();
-    *outU = U.slice(s![.., ..requested_number]).to_owned();
-    *outV = V.slice(s![.., ..requested_number]).to_owned();
+    // keep the leading `requested_number` components (narrows the arrays without reallocating)
+    outD.slice_collapse(s![..requested_number]);
+    outU.slice_collapse(s![.., ..requested_number]);
+    outV.slice_collapse(s![.., ..requested_number]);
     Ok(())
 }
 
@@ -129,13 +131,13 @@ pub struct Metrics {
     pub converged: bool,
 }
 
-pub fn compute_metrics<M: Matrix>(
+pub fn compute_metrics<R: RngCore, M: Matrix>(
     matrix: &M,
     number: usize,
     outU: &mut Array2<f64>,
     outV: &mut Array2<f64>,
     outD: &mut Array1<f64>,
-    options: &Options,
+    options: &mut Options<R>,
 ) -> Result<Metrics, String> {
     let smaller = matrix.rows().min(matrix.cols());
     let mut requested_number = number;
@@ -179,8 +181,11 @@ pub fn compute_metrics<M: Matrix>(
     // We know work must be positive at this point, as we would have returned early if requested_number = 0.
     // Similar, if smaller = 0, we would have either thrown earlier or set requested_number = 0.
     let work = choose_requested_plus_extra_work_or_smaller(requested_number, extra_work, smaller);
-    let mut V = Array2::<f64>::zeros((matrix.cols(), work));
-    let mut eng = Mt64::new(options.seed);
+    let mut V = Array2::<f64>::zeros((matrix.cols(), work).f());
+    let tol = options.convergence_tolerance;
+    let svtol_actual = choose_singular_value_tolerance(options);
+    let inv_eps = choose_invariant_tolerance(options);
+    let mut rng = &mut options.rng;
     if let Some(init) = &options.initial {
         if init.len() != V.nrows() {
             return Err("initialization vector does not have expected number of rows".to_string());
@@ -189,7 +194,7 @@ pub fn compute_metrics<M: Matrix>(
     } else {
         // V.col(0) /= V.col(0).norm(): C++ version
         let mut temp_first = Array1::<f64>::zeros(matrix.cols());
-        fill_with_random_normals(&mut temp_first, &mut eng);
+        fill_with_random_normals(&mut temp_first, &mut rng);
         V.column_mut(0).assign(&temp_first);
     }
     let norm0 = V.column(0).dot(&V.column(0)).sqrt();
@@ -201,24 +206,16 @@ pub fn compute_metrics<M: Matrix>(
     let mut k: usize = 0;
 
     // No need for QR preconditioning when we're dealing with a square matrix.
-    let mut lpwork = LanczosWorkspace::new(
-        matrix.rows(),
-        matrix.cols(),
-        matrix.new_workspace(),
-        matrix.new_adjoint_workspace(),
-    );
+    let mut lpwork = LanczosWorkspace::new(matrix);
 
-    let mut W = Array2::<f64>::zeros((matrix.rows(), work));
-    let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work));
-    let mut Vtmp = Array2::<f64>::zeros((matrix.cols(), work));
+    let mut W = Array2::<f64>::zeros((matrix.rows(), work).f());
+    let mut Wtmp = Array2::<f64>::zeros((matrix.rows(), work).f());
+    let mut Vtmp = Array2::<f64>::zeros((matrix.cols(), work).f());
 
     let mut B = Array2::<f64>::zeros((work, work));
     let mut res = Array1::<f64>::zeros(work);
 
     let mut prevS = Array1::<f64>::zeros(work);
-    let tol = options.convergence_tolerance;
-    let svtol_actual = choose_singular_value_tolerance(options);
-    let inv_eps = choose_invariant_tolerance(options);
 
     let mut BS = Array1::<f64>::zeros(0);
     let mut BU = Array2::<f64>::zeros((0, 0));
@@ -233,7 +230,7 @@ pub fn compute_metrics<M: Matrix>(
             &mut W,
             &mut V,
             &mut B,
-            &mut eng,
+            &mut rng,
             k,
             inv_eps,
         )?;
@@ -351,7 +348,11 @@ pub struct Results {
 }
 
 // Version of `compute_metrics()` that creates the output matrices itself.
-pub fn compute<M: Matrix>(matrix: &M, number: usize, options: &Options) -> Result<Results, String> {
+pub fn compute<R: RngCore, M: Matrix>(
+    matrix: &M,
+    number: usize,
+    options: &mut Options<R>,
+) -> Result<Results, String> {
     let mut output = Results::default();
     output.metrics = compute_metrics(
         matrix,

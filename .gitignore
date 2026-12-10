@@ -1,4 +1,4 @@
 /target/
-/Cargo.lock
+/uv.lock
 *.pyi
 __pycache__/

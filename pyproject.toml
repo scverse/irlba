@@ -1,10 +1,14 @@
 [build-system]
-requires = ["maturin>=1.9,<2.0"]
+requires = ["maturin>=1.9.4,<2.0"]
 build-backend = "maturin"
 
 [project]
 name = "irlba"
-authors = [{ name = 'Philipp A.', email = 'flying-sheep@web.de' }]
+readme = "README.md"
+authors = [
+    { name = 'Philipp A.', email = 'github@phil.red' },
+    { name = 'Amalia Karesh', email = 'kareshamal@gmail.com' },
+]
 requires-python = ">=3.10"
 classifiers = [
     "Programming Language :: Rust",
@@ -14,5 +18,11 @@ classifiers = [
 license = "GPL-3.0-or-later"
 dynamic = ["version"]
 
+[dependency-groups]
+test = ["pytest", "pytest-codspeed", "numpy", "scipy", "sparse"]
+
 [tool.maturin]
-features = ["extension-module"]
+features = ["pyo3"]
+
+[tool.ruff]
+lint.isort.known-first-party = ["irlba"]
