@@ -1,3 +1,5 @@
+//! Port of `tests/Options.cpp` from libscran/irlba.
+
 use irlba::Options;
 use irlba::options::{choose_invariant_tolerance, choose_singular_value_tolerance};
 
