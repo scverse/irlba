@@ -11,10 +11,15 @@ use irlba::compute::compute;
 use irlba::pca::pca;
 use ndarray::{Array1, Array2};
 use normal_sampler::create_random_matrix;
+use rand_mt::Mt64;
+
+/// Fresh options per call, like the C++ tests, so every run starts from the same seed.
+fn opt() -> Options<Mt64> {
+    Options::with_rng(Mt64::new(5489))
+}
 
 struct PcaTest {
     nr: usize,
-    nc: usize,
     rank: usize,
     A: Array2<f64>,
 }
@@ -22,7 +27,6 @@ impl PcaTest {
     fn assemble((nr, nc, rank): (usize, usize, usize)) -> Self {
         Self {
             nr,
-            nc,
             rank,
             // Default seed is coming from NormalSampler.H
             A: create_random_matrix(nr, nc, 42),
@@ -89,8 +93,7 @@ fn basic() {
         let both = &spawned[2];
 
         // Comparing to the observed calculation.
-        let opt = Options::default();
-        let reference = pca(t.A.view(), true, true, rank, &opt).unwrap();
+        let reference = pca(&t.A.view(), true, true, rank, &mut opt()).unwrap();
 
         assert_eq!(reference.scores.nrows(), t.A.nrows());
         assert_eq!(reference.scores.ncols(), rank);
@@ -101,7 +104,7 @@ fn basic() {
         {
             let res = &reference;
             let wrapper = both.view();
-            let res2 = compute(&wrapper, rank, &opt).unwrap();
+            let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
             expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
             expect_equal_column_vectors(&res.scores, &u2pcs(&res2.U, &res2.D), DEFAULT_TOTAL, true);
@@ -119,11 +122,11 @@ fn basic() {
         }
 
         {
-            let res = pca(t.A.view(), true, false, rank, &opt).unwrap();
+            let res = pca(&t.A.view(), true, false, rank, &mut opt()).unwrap();
             assert_ne!(reference.variances, res.variances);
 
             let wrapper = centered.view();
-            let res2 = compute(&wrapper, rank, &opt).unwrap();
+            let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
             expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
             expect_equal_column_vectors(&res.scores, &u2pcs(&res2.U, &res2.D), DEFAULT_TOTAL, true);
@@ -141,11 +144,11 @@ fn basic() {
         }
 
         {
-            let res = pca(t.A.view(), false, true, rank, &opt).unwrap();
+            let res = pca(&t.A.view(), false, true, rank, &mut opt()).unwrap();
             assert_ne!(reference.variances, res.variances);
 
             let wrapper = scaled.view();
-            let res2 = compute(&wrapper, rank, &opt).unwrap();
+            let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
             expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
             expect_equal_column_vectors(
@@ -158,11 +161,11 @@ fn basic() {
         }
 
         {
-            let res = pca(t.A.view(), false, false, rank, &opt).unwrap();
+            let res = pca(&t.A.view(), false, false, rank, &mut opt()).unwrap();
             assert_ne!(reference.variances, res.variances);
 
             let wrapper = t.A.view();
-            let res2 = compute(&wrapper, rank, &opt).unwrap();
+            let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
             expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
             expect_equal_column_vectors(
@@ -203,9 +206,8 @@ fn SmallExactCenterScale() {
 
     // Comparing to the observed calculation.
 
-    let opt = Options::default();
     let rank = 2;
-    let reference = pca(small.view(), true, true, rank, &opt).unwrap();
+    let reference = pca(&small.view(), true, true, rank, &mut opt()).unwrap();
 
     assert_eq!(reference.scores.nrows(), small.nrows());
     assert_eq!(reference.scores.ncols(), rank);
@@ -216,7 +218,7 @@ fn SmallExactCenterScale() {
     {
         let res = &reference;
         let wrapper = both.view();
-        let res2 = compute(&wrapper, rank, &opt).unwrap();
+        let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
         expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
         expect_equal_column_vectors(&res.scores, &u2pcs(&res2.U, &res2.D), DEFAULT_TOTAL, true);
@@ -234,11 +236,11 @@ fn SmallExactCenterScale() {
     }
 
     {
-        let res = pca(small.view(), true, false, rank, &opt).unwrap();
+        let res = pca(&small.view(), true, false, rank, &mut opt()).unwrap();
         assert_ne!(reference.variances, res.variances);
 
         let wrapper = centered.view();
-        let res2 = compute(&wrapper, rank, &opt).unwrap();
+        let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
         expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
         expect_equal_column_vectors(&res.scores, &u2pcs(&res2.U, &res2.D), DEFAULT_TOTAL, true);
@@ -256,11 +258,11 @@ fn SmallExactCenterScale() {
     }
 
     {
-        let res = pca(small.view(), false, true, rank, &opt).unwrap();
+        let res = pca(&small.view(), false, true, rank, &mut opt()).unwrap();
         assert_ne!(reference.variances, res.variances);
 
         let wrapper = scaled.view();
-        let res2 = compute(&wrapper, rank, &opt).unwrap();
+        let res2 = compute(&wrapper, rank, &mut opt()).unwrap();
 
         expect_equal_vectors(&res.variances, &d2var(&res2.D, nr), DEFAULT_TOTAL);
         expect_equal_column_vectors(&res.scores, &u2pcs(&res2.U, &res2.D), DEFAULT_TOTAL, false);
@@ -272,18 +274,18 @@ fn SmallExactCenterScale() {
 fn fails() {
     {
         let small = create_random_matrix(0, 10, 42);
-        let message = pca(small.view(), true, true, 1, &Options::default()).unwrap_err();
+        let message = pca(&small.view(), true, true, 1, &mut opt()).unwrap_err();
         assert!(message.contains("cannot center"));
     }
     {
         let small = create_random_matrix(1, 10, 42);
-        let message = pca(small.view(), true, true, 1, &Options::default()).unwrap_err();
+        let message = pca(&small.view(), true, true, 1, &mut opt()).unwrap_err();
         assert!(message.contains("cannot scale"));
     }
     // Getting some coverage when scaling is enabled but the variance is zero.
     {
         let small = Array2::<f64>::zeros((10, 2));
-        let out = pca(small.view(), true, true, 1, &Options::default()).unwrap();
+        let out = pca(&small.view(), true, true, 1, &mut opt()).unwrap();
         assert!(out.metrics.converged);
         assert!(out.scores[[0, 0]].is_finite());
         assert!(out.rotation[[0, 0]].is_finite());
