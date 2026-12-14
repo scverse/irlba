@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pytest
@@ -6,6 +9,9 @@ import scipy.sparse
 import sparse
 
 from irlba import Options, pca, svds
+
+if TYPE_CHECKING:
+    from irlba import Input  # only exists in the stub
 
 
 def scipy_duplicates(m: np.ndarray) -> scipy.sparse.csr_array:
@@ -17,7 +23,7 @@ def scipy_duplicates(m: np.ndarray) -> scipy.sparse.csr_array:
     return dup
 
 
-TO_MAT: dict[str, Callable[[np.ndarray], object]] = {
+TO_MAT: dict[str, Callable[[np.ndarray], Input]] = {
     "C": np.ascontiguousarray,
     "F": np.asfortranarray,
     "scipy-csr": scipy.sparse.csr_array,
@@ -32,7 +38,7 @@ TO_MAT: dict[str, Callable[[np.ndarray], object]] = {
 
 
 @pytest.fixture(params=TO_MAT)
-def to_mat(request: pytest.FixtureRequest) -> Callable[[np.ndarray], object]:
+def to_mat(request: pytest.FixtureRequest) -> Callable[[np.ndarray], Input]:
     return TO_MAT[request.param]
 
 
@@ -44,7 +50,7 @@ def m() -> np.ndarray:
     return m
 
 
-def test_irlba(m: np.ndarray, to_mat: Callable[[np.ndarray], object]) -> None:
+def test_irlba(m: np.ndarray, to_mat: Callable[[np.ndarray], Input]) -> None:
     mat = to_mat(m)
     u, d, v, converged, _ = svds(mat, 3)
     assert converged
@@ -68,7 +74,7 @@ def test_irlba(m: np.ndarray, to_mat: Callable[[np.ndarray], object]) -> None:
 
 @pytest.mark.parametrize("scale", [False, True])
 def test_pca(
-    m: np.ndarray, to_mat: Callable[[np.ndarray], object], *, scale: bool
+    m: np.ndarray, to_mat: Callable[[np.ndarray], Input], *, scale: bool
 ) -> None:
     scores, rotation, variances, converged, _ = pca(to_mat(m), 3, scale=scale)
     assert converged

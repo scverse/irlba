@@ -13,7 +13,13 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7.0.1
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: 3.x
       - uses: astral-sh/setup-uv@v10.4.2
+      # the ty hook runs `hatch check types` on the generated (gitignored) `irlba.pyi`
+      - run: uv tool install hatch
+      - run: cargo run --bin stub_gen --features stub-gen --locked
       - run: uvx pre-commit run --all-files --show-diff-on-failure
       # pre-commit exits non-zero when it changed files, so still upload the fixes
       - uses: autofix-ci/action@v1.3.4

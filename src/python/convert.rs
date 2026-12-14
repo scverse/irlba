@@ -117,16 +117,26 @@ impl<'a, 'py> FromPyObject<'a, 'py> for Input<'py> {
     }
 }
 
-/// The Python type of what [`Input::new`] accepts.
+// The Python type of what [`Input::new`] accepts (stub-only, `irlba.Input` doesn’t exist at runtime).
+#[cfg(feature = "stub-gen")]
+pyo3_stub_gen::derive::gen_type_alias_from_python!(
+    "irlba",
+    r#"
+    import numpy
+    import numpy.typing
+    import scipy.sparse
+    import sparse
+    from typing import TypeAlias
+
+    Input: TypeAlias = numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS
+    """A dense array, or a sparse matrix from :mod:`scipy.sparse` or `sparse`."""
+    "#
+);
+
 #[cfg(feature = "stub-gen")]
 impl pyo3_stub_gen::PyStubType for Input<'_> {
     fn type_output() -> pyo3_stub_gen::TypeInfo {
-        pyo3_stub_gen::TypeInfo {
-            name: "numpy.typing.NDArray[numpy.float64] | scipy.sparse.sparray | scipy.sparse.spmatrix | sparse.COO | sparse.GCXS".into(),
-            source_module: None,
-            import: ["numpy", "numpy.typing", "scipy.sparse", "sparse"].map(Into::into).into(),
-            type_refs: Default::default(),
-        }
+        pyo3_stub_gen::TypeInfo::locally_defined("Input", "irlba".into())
     }
 }
 
