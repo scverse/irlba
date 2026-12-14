@@ -5,7 +5,7 @@ import pytest
 import scipy.sparse
 import sparse
 
-from irlba import pca, svds
+from irlba import Options, pca, svds
 
 
 def scipy_duplicates(m: np.ndarray) -> scipy.sparse.csr_array:
@@ -59,6 +59,11 @@ def test_irlba(m: np.ndarray, to_mat: Callable[[np.ndarray], object]) -> None:
 
     with pytest.raises(ValueError, match=r"out_d has shape \[4\]"):
         svds(mat, 3, out_d=np.empty(4))
+
+    with pytest.raises(ValueError, match=r"cannot be greater than"):
+        svds(mat, 40)
+    _, d_all, *_ = svds(mat, 40, options=Options(cap_number=True))
+    np.testing.assert_allclose(d_all, np.linalg.svd(m, compute_uv=False))
 
 
 @pytest.mark.parametrize("scale", [False, True])

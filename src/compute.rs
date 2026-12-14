@@ -7,12 +7,12 @@ use faer::linalg::svd::{ComputeSvdVectors, svd, svd_scratch};
 use faer::{ColMut, prelude::default};
 use faer_ext::IntoFaer;
 use ndarray::linalg::general_mat_mul;
-use ndarray::{Array1, Array2, ArrayView2, ShapeBuilder, s};
+use ndarray::{Array1, Array2, ArrayView1, ArrayView2, ShapeBuilder, s};
 use rand_core::RngCore;
 
 use crate::lanczos::{LanczosWorkspace, run_lanczos_bidiagonalization};
 use crate::matrix::interface::{Matrix, RealizeWorkspace};
-use crate::options::{Options, choose_invariant_tolerance, choose_singular_value_tolerance};
+use crate::options::Options;
 use crate::utils::fill_with_random_normals;
 
 // type alias: U, D, V
@@ -131,13 +131,19 @@ pub struct Metrics {
     pub converged: bool,
 }
 
+// `rng` draws random vectors, primarily for initialization of the IRLBA algorithm.
+// `initial` holds initial values of the first right singular vector (length: number of columns of `matrix`);
+// if `None`, it is drawn from `rng`.
+#[allow(clippy::too_many_arguments)]
 pub fn compute_metrics<R: RngCore, M: Matrix>(
     matrix: &M,
     number: usize,
     outU: &mut Array2<f64>,
     outV: &mut Array2<f64>,
     outD: &mut Array1<f64>,
-    options: &mut Options<R>,
+    options: &Options,
+    mut rng: &mut R,
+    initial: Option<ArrayView1<f64>>,
 ) -> Result<Metrics, String> {
     let smaller = matrix.rows().min(matrix.cols());
     let mut requested_number = number;
@@ -182,15 +188,11 @@ pub fn compute_metrics<R: RngCore, M: Matrix>(
     // Similar, if smaller = 0, we would have either thrown earlier or set requested_number = 0.
     let work = choose_requested_plus_extra_work_or_smaller(requested_number, extra_work, smaller);
     let mut V = Array2::<f64>::zeros((matrix.cols(), work).f());
-    let tol = options.convergence_tolerance;
-    let svtol_actual = choose_singular_value_tolerance(options);
-    let inv_eps = choose_invariant_tolerance(options);
-    let mut rng = &mut options.rng;
-    if let Some(init) = &options.initial {
+    if let Some(init) = initial {
         if init.len() != V.nrows() {
             return Err("initialization vector does not have expected number of rows".to_string());
         }
-        V.column_mut(0).assign(init);
+        V.column_mut(0).assign(&init);
     } else {
         // V.col(0) /= V.col(0).norm(): C++ version
         let mut temp_first = Array1::<f64>::zeros(matrix.cols());
@@ -232,7 +234,7 @@ pub fn compute_metrics<R: RngCore, M: Matrix>(
             &mut B,
             &mut rng,
             k,
-            inv_eps,
+            options.invariant_tolerance(),
         )?;
 
         (BU, BS, BV) = compute_svd(B.view())?;
@@ -257,12 +259,12 @@ pub fn compute_metrics<R: RngCore, M: Matrix>(
         let mut n_converged = 0;
         if iter > 0 {
             let Smax = BS.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            let threshold = Smax * tol;
+            let threshold = Smax * options.convergence_tolerance;
 
             for j in 0..work {
                 if res[j].abs() <= threshold {
                     let ratio = (BS[j] - prevS[j]).abs() / BS[j];
-                    if ratio <= svtol_actual {
+                    if ratio <= options.singular_value_tolerance() {
                         n_converged += 1;
                     }
                 }
@@ -351,7 +353,8 @@ pub struct Results {
 pub fn compute<R: RngCore, M: Matrix>(
     matrix: &M,
     number: usize,
-    options: &mut Options<R>,
+    options: &Options,
+    rng: &mut R,
 ) -> Result<Results, String> {
     let mut output = Results::default();
     output.metrics = compute_metrics(
@@ -361,6 +364,8 @@ pub fn compute<R: RngCore, M: Matrix>(
         &mut output.V,
         &mut output.D,
         options,
+        rng,
+        None,
     )?;
     Ok(output)
 }
