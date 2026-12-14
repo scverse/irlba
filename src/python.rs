@@ -18,6 +18,10 @@ use convert::{Input, NumpyRng, output, with_matrix};
 ///     Matrix to be decomposed: a dense array, or a sparse matrix from :mod:`scipy.sparse` or `sparse`.
 /// n
 ///     Number of singular values to compute.
+/// rng
+///     Random number generator or seed.
+/// options
+///     Further options for the IRLBA algorithm.
 /// out_u
 ///     Left singular vectors.
 /// out_d
@@ -37,15 +41,16 @@ use convert::{Input, NumpyRng, output, with_matrix};
 ///     Whether the algorithm converged.
 /// restarts
 ///     Number of restarts performed.
-#[allow(clippy::type_complexity)]
+#[allow(clippy::type_complexity, clippy::too_many_arguments)]
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
-#[pyo3(signature = (mat, n, *, rng=None, out_u=None, out_d=None, out_v=None))]
+#[pyo3(signature = (mat, n, *, rng=None, options=None, out_u=None, out_d=None, out_v=None))]
 fn svds<'py>(
     py: Python<'py>,
     mat: Input<'py>,
     n: usize,
     rng: Option<NumpyRng>,
+    options: Option<Options>,
     out_u: Option<PyReadwriteArray2<'py, f64>>,
     out_d: Option<PyReadwriteArray1<'py, f64>>,
     out_v: Option<PyReadwriteArray2<'py, f64>>,
@@ -56,12 +61,12 @@ fn svds<'py>(
     bool,
     usize,
 )> {
-    let rng = match rng {
+    let mut rng = match rng {
         Some(rng) => rng.0,
         None => BitGenerator::new(py, Default::default())?,
     };
-    let mut options = Options::with_rng(rng);
-    let res = with_matrix!(mat, |m| compute(m, n, &mut options)
+    let options = options.unwrap_or_default();
+    let res = with_matrix!(mat, |m| compute(m, n, &options, &mut rng)
         .map_err(PyValueError::new_err))?;
     Ok((
         output(py, res.U, out_u, "out_u")?,
@@ -81,6 +86,10 @@ fn svds<'py>(
 ///     a dense array, or a sparse matrix from :mod:`scipy.sparse` or `sparse`.
 /// n
 ///     Number of principal components to compute.
+/// rng
+///     Random number generator or seed.
+/// options
+///     Further options for the IRLBA algorithm.
 /// center
 ///     Whether to center each column.
 /// scale
@@ -101,12 +110,13 @@ fn svds<'py>(
 #[allow(clippy::type_complexity)]
 #[cfg_attr(feature = "stub-gen", pyo3_stub_gen::derive::gen_stub_pyfunction)]
 #[pyfunction]
-#[pyo3(signature = (mat, n, *, rng=None, center=true, scale=false))]
+#[pyo3(signature = (mat, n, *, rng=None, options=None, center=true, scale=false))]
 fn pca<'py>(
     py: Python<'py>,
     mat: Input<'py>,
     n: usize,
     rng: Option<NumpyRng>,
+    options: Option<Options>,
     center: bool,
     scale: bool,
 ) -> PyResult<(
@@ -116,13 +126,15 @@ fn pca<'py>(
     bool,
     usize,
 )> {
-    let rng = match rng {
+    let mut rng = match rng {
         Some(rng) => rng.0,
         None => BitGenerator::new(py, Default::default())?,
     };
-    let mut options = Options::with_rng(rng);
-    let res = with_matrix!(mat, |m| crate::pca::pca(m, center, scale, n, &mut options)
-        .map_err(PyValueError::new_err))?;
+    let options = options.unwrap_or_default();
+    let res = with_matrix!(mat, |m| crate::pca::pca(
+        m, center, scale, n, &options, &mut rng
+    )
+    .map_err(PyValueError::new_err))?;
     Ok((
         res.scores.into_pyarray(py),
         res.rotation.into_pyarray(py),
@@ -136,7 +148,7 @@ fn pca<'py>(
 #[pymodule(name = "irlba")]
 mod pymodule {
     #[pymodule_export]
-    use super::{pca, svds};
+    use super::{Options, pca, svds};
 }
 
 #[cfg(feature = "stub-gen")]

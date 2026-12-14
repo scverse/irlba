@@ -5,6 +5,7 @@ version: 'v0.0.3'
 workflows:
     '.github/workflows/autofix.yml':
         - 'actions/checkout@v7.0.1'
+        - 'actions/setup-python@v7.1.0'
         - 'astral-sh/setup-uv@v10.4.2'
         - 'autofix-ci/action@v1.3.4'
     '.github/workflows/ci.yml':

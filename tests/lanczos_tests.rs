@@ -3,7 +3,7 @@
 mod normal_sampler;
 
 use irlba::lanczos::{LanczosWorkspace, orthogonalize_vector, run_lanczos_bidiagonalization};
-use irlba::options::{Options, choose_invariant_tolerance};
+use irlba::options::Options;
 use ndarray::{Array2, array, s};
 use normal_sampler::NormalSampler;
 use rand_mt::Mt64;
@@ -131,7 +131,7 @@ fn basic_test() {
         let mut eng = Mt64::new(50);
         let mut init = LanczosWorkspace::new(&wrapper);
 
-        let inv_eps = choose_invariant_tolerance(&Options::with_rng(Mt64::new(5489)));
+        let inv_eps = Options::default().invariant_tolerance();
         run_lanczos_bidiagonalization(
             &mut init, &mut t.W, &mut t.V, &mut t.B, &mut eng, 0, inv_eps,
         )
@@ -170,7 +170,7 @@ fn restart_test() {
         let wrapper = t.A.view();
 
         let mut eng = Mt64::new(50);
-        let inv_eps = choose_invariant_tolerance(&Options::with_rng(Mt64::new(5489)));
+        let inv_eps = Options::default().invariant_tolerance();
         let mut init = LanczosWorkspace::new(&wrapper);
 
         // Computing the bidiagonlization for the first half of the working dimensions.

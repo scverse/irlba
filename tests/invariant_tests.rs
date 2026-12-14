@@ -46,7 +46,13 @@ fn SingularCheck() {
     for rank in RANK_VALUES {
         let t = InvariantTester::assemble(rank);
         let wrapped = t.A.view();
-        let res = compute(&wrapped, rank + 3, &mut Options::with_rng(Mt64::new(5489))).unwrap();
+        let res = compute(
+            &wrapped,
+            rank + 3,
+            &Options::default(),
+            &mut Mt64::new(5489),
+        )
+        .unwrap();
 
         // Checking that the first 'rank' columns have non-zero singular values,
         // while the remainders are on zero.
@@ -82,7 +88,13 @@ fn InvariantTester() {
     for rank in RANK_VALUES {
         let t = InvariantTester::assemble(rank);
         let wrapped = t.A.view();
-        let res = compute(&wrapped, rank + 2, &mut Options::with_rng(Mt64::new(5489))).unwrap();
+        let res = compute(
+            &wrapped,
+            rank + 2,
+            &Options::default(),
+            &mut Mt64::new(5489),
+        )
+        .unwrap();
 
         // Check that recovered low-rank matrix is identical to the input.
         let recovered = res.U.dot(&Array2::from_diag(&res.D)).dot(&res.V.t());

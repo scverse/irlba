@@ -33,6 +33,7 @@ pub trait ColumnStats: Matrix {
 // variances: Vector to store the variance explained by each principal component.
 // On output, the length of this vector is equal to `number` (or less, if `Options::cap_number` is applied).
 // options: Further options.
+// rng: Random number generator, primarily for initialization of the IRLBA algorithm.
 //
 // Returns Metrics for the progress of the algorithm.
 // This includes whether the convergence status, the number of restart iterations and number of matrix multiplications.
@@ -50,7 +51,8 @@ pub fn metrics_pca<R: RngCore, M: ColumnStats>(
     scores: &mut Array2<f64>,
     rotation: &mut Array2<f64>,
     variances: &mut Array1<f64>,
-    options: &mut Options<R>,
+    options: &Options,
+    rng: &mut R,
 ) -> Result<Metrics, String> {
     let nr = matrix.rows();
     let nc = matrix.cols();
@@ -83,19 +85,27 @@ pub fn metrics_pca<R: RngCore, M: ColumnStats>(
     // rather than realizing four new instances of the same function with different Matrix subclasses.
     // similar to python's match case structure
     let stats = match (center, scale) {
-        (false, false) => compute_metrics(matrix, number, scores, rotation, variances, options)?,
+        (false, false) => compute_metrics(
+            matrix, number, scores, rotation, variances, options, rng, None,
+        )?,
         (true, false) => {
             let centered = CenteredMatrix::new(matrix, &center0);
-            compute_metrics(&centered, number, scores, rotation, variances, options)?
+            compute_metrics(
+                &centered, number, scores, rotation, variances, options, rng, None,
+            )?
         }
         (false, true) => {
             let scaled = ScaledMatrix::new(matrix, &scale0, true, true);
-            compute_metrics(&scaled, number, scores, rotation, variances, options)?
+            compute_metrics(
+                &scaled, number, scores, rotation, variances, options, rng, None,
+            )?
         }
         (true, true) => {
             let centered = CenteredMatrix::new(matrix, &center0);
             let scaled = ScaledMatrix::new(&centered, &scale0, true, true);
-            compute_metrics(&scaled, number, scores, rotation, variances, options)?
+            compute_metrics(
+                &scaled, number, scores, rotation, variances, options, rng, None,
+            )?
         }
     };
 
@@ -141,7 +151,8 @@ pub fn pca<R: RngCore, M: ColumnStats>(
     center: bool,
     scale: bool,
     number: usize,
-    options: &mut Options<R>,
+    options: &Options,
+    rng: &mut R,
 ) -> Result<PcaResults, String> {
     let mut output = PcaResults::default();
     output.metrics = metrics_pca(
@@ -153,6 +164,7 @@ pub fn pca<R: RngCore, M: ColumnStats>(
         &mut output.rotation,
         &mut output.variances,
         options,
+        rng,
     )?;
     Ok(output)
 }
