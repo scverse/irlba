@@ -126,7 +126,7 @@ jobs:
     steps:
       - *checkout
       - *setup-python # pyo3 feature needs an interpreter
-      - uses: taiki-e/install-action@v2.90.16
+      - uses: taiki-e/install-action@v2.91.1
         with:
           tool: cargo-hack
       - run: cargo hack --feature-powerset test --locked
